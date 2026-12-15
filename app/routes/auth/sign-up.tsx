@@ -8,6 +8,10 @@ import {
   forwardAuthCookies,
   toRequestCookieHeader,
 } from '~/lib/auth-cookies.server';
+import {
+  inviteIdFromTarget,
+  pendingInvitations,
+} from '~/lib/invitations.server';
 import { getRedirectTarget } from '~/lib/redirect';
 import { signUpSchema } from '~/lib/validations/auth';
 import type { Route } from './+types/sign-up';
@@ -21,10 +25,21 @@ export const meta = ({}: Route.MetaArgs) => [
   },
 ];
 
+// The sign-in page can link back to sign-up with the invitation as its return URL.
+export const loader = ({ url }: Route.LoaderArgs) => {
+  const id = inviteIdFromTarget(
+    getRedirectTarget(url.searchParams.get('redirectTo')),
+  );
+  return id ? redirect(`/invite/${id}`) : null;
+};
+
 export const action = async ({ request, context }: Route.ActionArgs) => {
   const formData = await request.formData();
   const redirectTo = formData.get('redirectTo');
   const target = getRedirectTarget(redirectTo);
+  const inviteId = inviteIdFromTarget(target);
+  if (inviteId) return redirect(`/invite/${inviteId}`);
+
   const rawData = {
     name: formData.get('name'),
     email: formData.get('email'),
@@ -57,46 +72,10 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
 
     if (cookieHeader) {
       const db = context.get(cloudflareContext).env.promptly;
-      const now = Date.now();
-
-      // Check for pending invitations matching the user's email
-      const pendingInvitations = await db
-        .prepare(
-          `SELECT id, organization_id FROM invitation
-           WHERE LOWER(email) = LOWER(?) AND status = 'pending' AND expires_at > ?`,
-        )
-        .bind(result.data.email, now)
-        .all<{ id: string; organization_id: string }>();
-
-      let joinedOrgId: string | null = null;
-
-      if (pendingInvitations.results?.length) {
-        // Auto-accept all pending invitations
-        for (const inv of pendingInvitations.results) {
-          try {
-            await auth.api.acceptInvitation({
-              body: { invitationId: inv.id },
-              headers: { Cookie: cookieHeader },
-            });
-            if (!joinedOrgId) {
-              joinedOrgId = inv.organization_id;
-            }
-          } catch (error) {
-            console.error(`Failed to auto-accept invitation ${inv.id}:`, error);
-          }
-        }
-
-        // Set the first successfully accepted org as active
-        if (joinedOrgId) {
-          await auth.api.setActiveOrganization({
-            body: { organizationId: joinedOrgId },
-            headers: { Cookie: cookieHeader },
-          });
-        }
-      }
-
-      // If no invitations were accepted, create a default workspace
-      if (!joinedOrgId) {
+      // A password sign-up alone does not prove ownership of the invited email.
+      // Leave the invitation for the emailed link instead of joining every team.
+      const invites = await pendingInvitations(db, result.data.email);
+      if (!invites.length) {
         const org = await auth.api.createOrganization({
           body: {
             name: `${result.data.name}'s Workspace`,

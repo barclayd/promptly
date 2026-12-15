@@ -29,9 +29,9 @@ type InvitationDatabase = {
     email: string;
     role: string | null;
     status: string;
-    expires_at: number;
-    organization_id: string;
-    inviter_id: string;
+    expiresAt: number | string;
+    organizationId: string;
+    inviterId: string;
   };
   organization: {
     id: string;
@@ -117,15 +117,15 @@ export const loader = async ({
 
   const invitationRow = await db
     .selectFrom('invitation')
-    .innerJoin('organization', 'organization.id', 'invitation.organization_id')
-    .innerJoin('user as inviter', 'inviter.id', 'invitation.inviter_id')
+    .innerJoin('organization', 'organization.id', 'invitation.organizationId')
+    .innerJoin('user as inviter', 'inviter.id', 'invitation.inviterId')
     .select([
       'invitation.id',
       'invitation.email',
       'invitation.role',
       'invitation.status',
-      'invitation.expires_at',
-      'invitation.organization_id',
+      'invitation.expiresAt',
+      'invitation.organizationId',
       'organization.id as orgId',
       'organization.name as orgName',
       'organization.slug as orgSlug',
@@ -147,11 +147,8 @@ export const loader = async ({
     });
   }
 
-  // expires_at is stored as milliseconds timestamp in D1
-  const expiresAtMs = invitationRow.expires_at;
-  const expiresAtDate = expiresAtMs ? new Date(expiresAtMs) : null;
-
-  if (expiresAtDate && expiresAtDate < new Date()) {
+  const expiresAtDate = new Date(invitationRow.expiresAt);
+  if (!(expiresAtDate.getTime() > Date.now())) {
     throw new Response('This invitation has expired', { status: 400 });
   }
 
@@ -160,8 +157,8 @@ export const loader = async ({
     email: invitationRow.email,
     role: invitationRow.role,
     status: invitationRow.status,
-    expiresAt: expiresAtDate ? expiresAtDate.toISOString() : null,
-    organizationId: invitationRow.organization_id,
+    expiresAt: expiresAtDate.toISOString(),
+    organizationId: invitationRow.organizationId,
     organization: {
       id: invitationRow.orgId,
       name: invitationRow.orgName,
@@ -212,25 +209,19 @@ export const action = async ({
 
   const invitationRow = await db
     .selectFrom('invitation')
-    .select(['id', 'email', 'role', 'status', 'expires_at', 'organization_id'])
+    .select(['id', 'email', 'role', 'status', 'expiresAt', 'organizationId'])
     .where('id', '=', id)
     .executeTakeFirst();
 
-  if (!invitationRow) {
+  if (
+    invitationRow?.status !== 'pending' ||
+    !(new Date(invitationRow.expiresAt).getTime() > Date.now())
+  ) {
     return data(
       { errors: { form: ['Invitation not found or expired'] } },
       { status: 404 },
     );
   }
-
-  const invitation = {
-    id: invitationRow.id,
-    email: invitationRow.email,
-    role: invitationRow.role,
-    status: invitationRow.status,
-    expiresAt: new Date(invitationRow.expires_at),
-    organizationId: invitationRow.organization_id,
-  };
 
   if (intent === 'signup') {
     const rawData = {
@@ -252,7 +243,7 @@ export const action = async ({
       const signUpResponse = await auth.api.signUpEmail({
         body: {
           name: result.data.name,
-          email: invitation.email,
+          email: invitationRow.email,
           password: result.data.password,
         },
         asResponse: true,
@@ -275,16 +266,15 @@ export const action = async ({
       });
 
       if (!acceptResponse.ok) {
-        const errorBody = await acceptResponse.json().catch(() => ({}));
-        const errorMessage =
-          (errorBody as { message?: string })?.message ||
-          'Account created but failed to accept invitation';
-        return data({ errors: { form: [errorMessage] } }, { status: 400 });
+        // Keep the new session so the user can retry the invite without signing up again.
+        return redirect(`/invite/${id}`, {
+          headers: forwardAuthCookies(signUpResponse),
+        });
       }
 
       // Set the joined organization as active
       await auth.api.setActiveOrganization({
-        body: { organizationId: invitation.organizationId },
+        body: { organizationId: invitationRow.organizationId },
         headers: cookieHeader ? { Cookie: cookieHeader } : {},
       });
 
@@ -327,7 +317,7 @@ export const action = async ({
 
       // Set the joined organization as active
       await auth.api.setActiveOrganization({
-        body: { organizationId: invitation.organizationId },
+        body: { organizationId: invitationRow.organizationId },
         headers: request.headers,
       });
 
@@ -339,42 +329,6 @@ export const action = async ({
         { status: 500 },
       );
     }
-  }
-
-  if (intent === 'google' || intent === 'apple' || intent === 'github') {
-    const provider = intent;
-    const response = await auth.api.signInSocial({
-      body: {
-        provider,
-        callbackURL: `/invite/${id}/callback`,
-      },
-      asResponse: true,
-    });
-
-    const responseData = (await response.json()) as { url?: string };
-
-    const providerNames: Record<string, string> = {
-      google: 'Google',
-      apple: 'Apple',
-      github: 'GitHub',
-    };
-
-    if (!responseData.url) {
-      return data(
-        {
-          errors: {
-            form: [
-              `Failed to start ${providerNames[provider] ?? provider} sign-in`,
-            ],
-          },
-        },
-        { status: 500 },
-      );
-    }
-
-    return redirect(responseData.url, {
-      headers: forwardAuthCookies(response),
-    });
   }
 
   return data({ errors: { form: ['Invalid action'] } }, { status: 400 });
