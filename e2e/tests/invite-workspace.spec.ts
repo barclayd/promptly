@@ -1,6 +1,7 @@
 import type { RouterContextProvider } from 'react-router';
 import { toRequestCookieHeader } from '../../app/lib/auth-cookies.server';
 import { loader as completeOAuth } from '../../app/routes/auth/oauth-complete';
+import { action as signUp } from '../../app/routes/auth/sign-up';
 import {
   action as acceptInvite,
   loader as loadInvite,
@@ -116,6 +117,31 @@ test('a verified social sign-up follows only the invite in the link', async () =
       { organization_id: 'team', role: 'admin' },
     ]);
     expect(response.headers.get('Location')).toBe('/dashboard');
+    // The next login must not auto-accept the remaining invite or move a personal trial.
+    await db
+      .prepare(`INSERT INTO subscription (id, user_id, plan, status, created_at, updated_at)
+        SELECT 'trial', id, 'pro', 'trialing', 1, 1 FROM user WHERE email = ?`)
+      .bind(socialAuthEmail)
+      .run();
+    const next = await callback('google', '/dashboard');
+    const nextUrl = new URL(
+      next.headers.get('Location') ?? '',
+      socialAuthOrigin,
+    );
+    await completeOAuth({
+      context,
+      params: {},
+      pattern: '/auth/oauth-complete',
+      url: nextUrl,
+      request: new Request(nextUrl, {
+        headers: { Cookie: toRequestCookieHeader(next) },
+      }),
+    });
+    expect(
+      await db
+        .prepare("SELECT organization_id FROM subscription WHERE id = 'trial'")
+        .first(),
+    ).toEqual({ organization_id: null });
     expect(
       await db
         .prepare("SELECT status FROM invitation WHERE id = 'other-invite'")
@@ -136,6 +162,38 @@ const onboard = (context: RouterContextProvider, signIn: Response) => {
     }),
   });
 };
+
+test('password sign-up outside the invitation waits for the emailed link', async () => {
+  await withSocialAuth(async ({ context, db }) => {
+    await seedInvites(db);
+    await db
+      .prepare('UPDATE invitation SET expires_at = ?')
+      .bind(Date.now() + 60_000)
+      .run();
+    const url = new URL('/sign-up', socialAuthOrigin);
+    const response = await signUp({
+      context,
+      params: {},
+      pattern: '/sign-up',
+      url,
+      request: new Request(url, {
+        method: 'POST',
+        body: new URLSearchParams({
+          name: 'Teammate',
+          email: socialAuthEmail,
+          password: socialAuthPassword,
+          confirmPassword: socialAuthPassword,
+        }),
+      }),
+    });
+    if (!(response instanceof Response)) throw new Error('Sign-up failed');
+    expect(await onboard(context, response)).toBeNull();
+    expect(await memberships(db)).toEqual([]);
+    expect(
+      await db.prepare('SELECT status FROM invitation').first('status'),
+    ).toBe('pending');
+  });
+});
 
 test('onboarding directs verified users to their pending invite before creating a personal workspace', async () => {
   await withSocialAuth(async ({ context, db, callback }) => {
