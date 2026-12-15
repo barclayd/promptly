@@ -24,8 +24,12 @@ import {
   isMcpAuthoringEnabled,
   isMcpEnabled,
 } from '~/lib/mcp/config.server';
-import { listMcpConnections } from '~/lib/mcp/connections.server';
+import {
+  listMcpConnections,
+  McpConnectionError,
+} from '~/lib/mcp/connections.server';
 import { listExternalMcpServers } from '~/lib/mcp/external-servers.server';
+import { getMemberRole } from '~/lib/subscription.server';
 import type { Route } from './+types/settings';
 
 type ApiKey = {
@@ -61,19 +65,40 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   const { env } = context.get(cloudflareContext);
   const db = env.promptly;
 
-  // Get Promptly API keys and LLM API keys in parallel
+  const role = await getMemberRole(db, currentUser.id, org.organizationId);
+  if (!role) throw new Response('Forbidden', { status: 403 });
+
+  // Better Auth restricts organisation API keys to owners. MCP is available to every member.
+  const canManageApiKeys = role === 'owner';
+  const canManageLlmApiKeys = role === 'owner' || role === 'admin';
+  const mcpEnabled = isMcpEnabled(env);
   const [apiKeysResult, llmApiKeys, mcpConnections] = await Promise.all([
-    auth.api.listApiKeys({
-      headers: request.headers,
-      query: { organizationId: org.organizationId },
-    }),
-    getLlmApiKeysForOrg(db, org.organizationId),
-    isMcpEnabled(env) ? listMcpConnections(db, currentUser.id) : null,
+    canManageApiKeys
+      ? auth.api.listApiKeys({
+          headers: request.headers,
+          query: { organizationId: org.organizationId },
+        })
+      : null,
+    canManageLlmApiKeys ? getLlmApiKeysForOrg(db, org.organizationId) : [],
+    mcpEnabled
+      ? listMcpConnections(db, currentUser.id).catch((error: unknown) => {
+          if (
+            error instanceof McpConnectionError &&
+            error.code === 'workspace_unavailable'
+          )
+            return null;
+          throw error;
+        })
+      : null,
   ]);
 
-  const mcpServers = mcpConnections?.canManageWorkspaceConnections
-    ? await listExternalMcpServers(db, mcpConnections.workspace.organizationId)
-    : [];
+  const workspaceUnavailable =
+    mcpEnabled &&
+    mcpConnections?.workspace.organizationId !== org.organizationId;
+  const mcpServers =
+    !workspaceUnavailable && mcpConnections?.canManageWorkspaceConnections
+      ? await listExternalMcpServers(db, org.organizationId)
+      : [];
 
   // Better Auth v1.5.4 returns { apiKeys: [...], total: N }
   const organizationApiKeys: ApiKey[] = Array.isArray(apiKeysResult?.apiKeys)
@@ -100,26 +125,30 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   }));
 
   return {
+    canManageApiKeys,
+    canManageLlmApiKeys,
     apiKeys: transformedKeys,
     llmApiKeys,
     organizationId: org.organizationId,
     organizationName: org.organizationName,
-    mcp: {
-      serverUrl: getMcpUrl(env),
-      enabled: isMcpEnabled(env),
-      authoringEnabled: isMcpAuthoringEnabled(env),
-      canManageWorkspaceConnections:
-        mcpConnections?.canManageWorkspaceConnections ?? false,
-      connections:
-        mcpConnections?.connections.map((connection) => ({
-          ...connection,
-          canRevoke:
-            connection.revokedAt === null &&
-            (connection.userId === currentUser.id ||
-              mcpConnections.canManageWorkspaceConnections),
-        })) ?? [],
-      servers: mcpServers,
-    },
+    mcp: workspaceUnavailable
+      ? null
+      : {
+          serverUrl: getMcpUrl(env),
+          enabled: mcpEnabled,
+          authoringEnabled: isMcpAuthoringEnabled(env),
+          canManageWorkspaceConnections:
+            mcpConnections?.canManageWorkspaceConnections ?? false,
+          connections:
+            mcpConnections?.connections.map((connection) => ({
+              ...connection,
+              canRevoke:
+                connection.revokedAt === null &&
+                (connection.userId === currentUser.id ||
+                  mcpConnections.canManageWorkspaceConnections),
+            })) ?? [],
+          servers: mcpServers,
+        },
   };
 };
 
@@ -207,7 +236,8 @@ const LlmApiKeysContent = ({
 };
 
 const Settings = ({ loaderData }: Route.ComponentProps) => {
-  const { apiKeys, llmApiKeys } = loaderData;
+  const { apiKeys, llmApiKeys, canManageApiKeys, canManageLlmApiKeys } =
+    loaderData;
   const { subscription } = useSubscription();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -217,9 +247,9 @@ const Settings = ({ loaderData }: Route.ComponentProps) => {
       subscription.status === 'active' ||
       subscription.status === 'past_due');
 
-  // Default tab: 'promptly-api-keys', support 'llm-api-keys' and 'billing'
   const tabParam = searchParams.get('tab');
-  const activeTab = tabParam ?? 'promptly-api-keys';
+  const defaultTab = canManageApiKeys ? 'promptly-api-keys' : 'mcp';
+  const activeTab = tabParam ?? defaultTab;
 
   // Auto-open create dialog when redirected from no-keys modal
   const [createLlmDialogOpen, setCreateLlmDialogOpen] = useState(
@@ -229,7 +259,7 @@ const Settings = ({ loaderData }: Route.ComponentProps) => {
   const handleTabChange = (value: string) => {
     setSearchParams(
       (prev) => {
-        if (value === 'promptly-api-keys') {
+        if (value === defaultTab) {
           prev.delete('tab');
         } else {
           prev.set('tab', value);
@@ -271,25 +301,44 @@ const Settings = ({ loaderData }: Route.ComponentProps) => {
                 )}
               </TabsList>
               <TabsContent value="promptly-api-keys" className="mt-6">
-                <PromptlyApiKeysContent apiKeys={apiKeys} />
+                {canManageApiKeys ? (
+                  <PromptlyApiKeysContent apiKeys={apiKeys} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Only the workspace owner can manage Promptly API keys.
+                  </p>
+                )}
               </TabsContent>
               <TabsContent value="llm-api-keys" className="mt-6">
-                <LlmApiKeysContent
-                  llmApiKeys={llmApiKeys}
-                  createDialogOpen={createLlmDialogOpen}
-                  onCreateDialogOpenChange={setCreateLlmDialogOpen}
-                />
+                {canManageLlmApiKeys ? (
+                  <LlmApiKeysContent
+                    llmApiKeys={llmApiKeys}
+                    createDialogOpen={createLlmDialogOpen}
+                    onCreateDialogOpenChange={setCreateLlmDialogOpen}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Only workspace owners and admins can manage LLM API keys.
+                  </p>
+                )}
               </TabsContent>
               <TabsContent value="mcp" className="mt-6">
-                <McpSettings
-                  {...loaderData.mcp}
-                  setupHref="/settings/mcp/clients"
-                  notice={
-                    searchParams.get('notice') === 'revoked'
-                      ? 'Connection revoked.'
-                      : undefined
-                  }
-                />
+                {loaderData.mcp ? (
+                  <McpSettings
+                    {...loaderData.mcp}
+                    setupHref="/settings/mcp/clients"
+                    notice={
+                      searchParams.get('notice') === 'revoked'
+                        ? 'Connection revoked.'
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <p role="alert" className="text-sm text-muted-foreground">
+                    MCP requires a single workspace. Contact support to check
+                    your workspace memberships.
+                  </p>
+                )}
               </TabsContent>
               {hasBillingTab && (
                 <TabsContent value="billing" className="mt-6">

@@ -1,6 +1,10 @@
 import { redirect } from 'react-router';
 import { cloudflareContext } from '~/context';
 import { getAuth } from '~/lib/auth.server';
+import {
+  inviteIdFromTarget,
+  pendingInvitations,
+} from '~/lib/invitations.server';
 import { getRedirectTarget } from '~/lib/redirect';
 import type { Route } from './+types/oauth-complete';
 
@@ -18,64 +22,44 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   }
 
   const db = context.get(cloudflareContext).env.promptly;
-  const now = Date.now();
-
-  // Check for pending invitations matching the user's email
-  const pendingInvitations = await db
-    .prepare(
-      `SELECT id, organization_id FROM invitation
-       WHERE LOWER(email) = LOWER(?) AND status = 'pending' AND expires_at > ?`,
-    )
-    .bind(session.user.email, now)
-    .all<{ id: string; organization_id: string }>();
-
-  if (pendingInvitations.results?.length) {
-    let joinedOrgId: string | null = null;
-
-    for (const inv of pendingInvitations.results) {
-      try {
-        await auth.api.acceptInvitation({
-          body: { invitationId: inv.id },
-          headers: request.headers,
-        });
-        if (!joinedOrgId) {
-          joinedOrgId = inv.organization_id;
-        }
-      } catch (error) {
-        console.error(`Failed to auto-accept invitation ${inv.id}:`, error);
-      }
-    }
-
-    if (joinedOrgId) {
-      await auth.api.setActiveOrganization({
-        body: { organizationId: joinedOrgId },
-        headers: request.headers,
-      });
-      return redirect(target);
-    }
-  }
-
-  // No invitations accepted — fall through to existing org logic
-  const orgsResponse = await auth.api.listOrganizations({
-    headers: request.headers,
-  });
-
-  if (orgsResponse && orgsResponse.length > 0) {
+  const [org] = await auth.api.listOrganizations({ headers: request.headers });
+  if (org) {
+    // Signing in again must not silently join any other workspaces.
     await auth.api.setActiveOrganization({
-      body: { organizationId: orgsResponse[0].id },
+      body: { organizationId: org.id },
       headers: request.headers,
     });
 
-    // Backfill organization_id on subscription if missing (OAuth users)
+    // A trial created before an invitation belongs to the user's own workspace.
     await db
       .prepare(
-        'UPDATE subscription SET organization_id = ? WHERE user_id = ? AND organization_id IS NULL',
+        `UPDATE subscription SET organization_id = ?
+         WHERE user_id = ? AND organization_id IS NULL
+         AND EXISTS (SELECT 1 FROM member WHERE organization_id = ?
+           AND user_id = subscription.user_id AND role = 'owner')`,
       )
-      .bind(orgsResponse[0].id, session.user.id)
+      .bind(org.id, session.user.id, org.id)
       .run();
+    return redirect(target);
   }
 
-  return redirect(target);
+  // An explicit invite always wins, even if another team invited this user.
+  const inviteId = inviteIdFromTarget(target);
+  const pending =
+    !inviteId && session.user.emailVerified
+      ? await pendingInvitations(db, session.user.email)
+      : [];
+  const invitationId =
+    inviteId ?? (pending.length === 1 ? pending[0].id : null);
+  if (!invitationId) return redirect(target);
+
+  const accepted = await auth.api.acceptInvitation({
+    body: { invitationId },
+    headers: request.headers,
+    asResponse: true,
+  });
+  if (!accepted.ok) return redirect(`/invite/${invitationId}`);
+  return redirect(inviteId ? '/dashboard' : target);
 };
 
 const OAuthComplete = () => null;
