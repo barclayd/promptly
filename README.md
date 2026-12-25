@@ -24,6 +24,7 @@ const messages = [
 
 Send these messages to your model. Edit the instructions and repeat the fetch. A draft leaves the response unchanged. The next uncached fetch for the latest version picks up the change after publication.
 
+- [Browse all prompt management guides](https://promptlycms.com/guides)
 - [Move prompts out of code](https://promptlycms.com/guides/move-prompts-out-of-code)
 - [Compare a prompt CMS with Git](https://promptlycms.com/guides/prompt-cms-vs-git)
 - [Connect an AI agent over MCP](https://docs.promptlycms.com/mcp/connect/)

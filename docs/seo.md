@@ -1,12 +1,19 @@
 # Search and activation checks
 
-The [homepage](https://promptlycms.com/) is the primary result for “prompt cms”. Keep the heading, title, description, visible example and social metadata consistent. The migration guide targets moving prompts out of code. The comparison guide helps teams decide whether to keep prompts in Git. The docs answer implementation questions. Avoid a duplicate category page.
+The [homepage](https://promptlycms.com/) is the primary result for “prompt cms”. Keep the heading, title, description, visible example and social metadata consistent. The [guide index](https://promptlycms.com/guides) connects task-specific searches to a working example. The docs answer implementation questions. Avoid a duplicate category page.
+
+## Publishing guides
+
+- Start with one question and give the answer before the steps. Distinguish the initial integration from later releases. Link to the next task and the no-account example. Keep existing URLs when updating an answer.
+- Add the path in `app/lib/marketing.ts` and the article in `app/components/guides/articles.ts`. The first path leads the index. The same paths drive routing, sitemap generation and the static export. Use the actual publication date for each new batch.
+- Capture the relevant step in a local workspace with a fictional ticket. Check the crop for keys, account details, real customer data and local URLs. Save the WebP in `public/guides` with its actual dimensions, alt text and a caption explaining what to check.
+- Compare Search Console clicks, impressions and queries for each guide with the homepage separately. Group guide URLs by the `/guides/` prefix. Track the exact “prompt cms” query separately from the questions that bring people to the guides.
 
 ## Release checklist
 
 1. Run the [static export and preview checks](deployment.md). Check a cold visit on mobile and desktop. Inspect the initial HTML and hydrated DOM for one heading, a self-canonical, a unique title and description, and working navigation. Compare the delivery replies with JavaScript disabled. Verify the sign-up, support and docs destinations, including links back from the SDK.
 2. Check the [marketing sitemap](https://promptlycms.com/sitemap.xml) and [docs sitemap index](https://docs.promptlycms.com/sitemap-index.xml). Each listed page should be a final, indexable HTTPS 200. A missing marketing path must return 404. Test HTTP apex and both www variants with a path and query. Keep authenticated pages out of both sitemaps and verify the app's noindex header.
-3. In the [Search Console domain property](https://search.google.com/search-console), submit both sitemap URLs. Inspect the homepage, both guides and a docs page. Compare the live HTML to the indexed HTML, selected canonical and last crawl. Review affected URLs in the 404, soft 404 and unauthorised reports by host. Preserve intentional private responses.
+3. In the [Search Console domain property](https://search.google.com/search-console), submit both sitemap URLs. Inspect the homepage, the guide index, new or updated guides and a docs page. Compare the live HTML to the indexed HTML, selected canonical and last crawl. Review affected URLs in the 404, soft 404 and unauthorised reports by host. Preserve intentional private responses.
 4. Log the release date, commit, Worker version and Pages deployments. Rerun five mobile Lighthouse audits with the same Chrome version, throttling and viewport. Record the median and range. Review field LCP, INP and CLS at the 75th percentile when there is enough data.
 
 ## Interpret the data
@@ -28,7 +35,7 @@ Each attributed workspace counts once after seven complete days. Activation mean
 ## Decide what to change
 
 - **Day 30** — Check indexing, canonical selection and page mix. Resolve crawl failures before revising copy. If impressions grow but clicks lag at similar positions, review the title and snippet against the queries.
-- **Day 60** — If the two guides attract the same intent as the homepage, narrow the examples or consolidate with a redirect. For qualified visits with little activation, check the signup and first-publication steps. Share the runnable example with relevant maintainers only after outreach approval.
+- **Day 60** — If multiple guides attract the same intent as the homepage, narrow the examples or consolidate with a redirect. For qualified visits with little activation, check the signup and first-publication steps. Share the runnable example with relevant maintainers only after outreach approval.
 - **Day 90** — Compare complete cohorts, referenced URLs and earned mentions. Prioritise one change and record the next review date. Treat sparse data as inconclusive.
 
 Before adding public claims, verify plan limits against the subscription code and current checkout, release behaviour against the SDK example and security statements against the relevant implementation. Keep the source, verification date, owner and permission for any future testimonials, logos, adoption or uptime figures.
