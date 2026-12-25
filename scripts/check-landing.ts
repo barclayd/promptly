@@ -166,7 +166,6 @@ try {
     // Trigger the menu to verify that the exported scripts actually hydrate.
     await mobile.goto(path);
     await expect(mobile).toHaveTitle(title);
-    await expect(mobile.locator('[data-sonner-toaster]')).toHaveCount(0);
     if (path === '/') {
       for (const page of [staticPage, mobile]) {
         const example = page.locator('#example');
@@ -204,6 +203,14 @@ try {
     await expect(
       mobile.getByRole('dialog', { name: 'Mobile navigation menu' }),
     ).toBeVisible();
+    for (const page of [staticPage, mobile]) {
+      await expect(
+        page.getByRole('region', {
+          name: /^Notifications/,
+          includeHidden: true,
+        }),
+      ).toHaveCount(0);
+    }
     assert.deepEqual(
       errors,
       [],
