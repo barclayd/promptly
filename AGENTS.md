@@ -294,17 +294,13 @@ app/components/landing/
 │   └── animated-version-history.tsx # Version timeline animation
 ├── collaborative-editor-demo.tsx # Real-time collab demo (Solution section)
 ├── multi-language-ide-demo.tsx   # Language tabs IDE demo (Solution section)
-├── animated-wrapper.tsx      # Scroll-triggered fade-in
-├── social-proof-badge.tsx    # Avatar stack + rating
+├── animated-wrapper.tsx      # Optional entrance movement
 ├── feature-card.tsx          # Feature grid cards
 ├── navigation.tsx
-├── pain-points-section.tsx
+├── prompt-example.tsx        # Static before and after example
 ├── solution-section.tsx      # Tab-based: Editors/Developers/Business
 ├── features-grid-section.tsx
 ├── how-it-works-section.tsx  # 3-step workflow with visual demos
-├── audience-section.tsx
-├── cost-section.tsx
-├── social-proof-section.tsx
 ├── pricing-section.tsx
 ├── faq-section.tsx
 └── footer-section.tsx
@@ -313,10 +309,8 @@ app/components/landing/
 ## Hero Section Architecture
 
 The hero (`hero-section.tsx`) is a two-column layout:
-- **Left column**: Animated copy with staggered entrance (badge → heading → paragraph → social proof → CTAs)
-- **Right column**: `HeroDemoStack` - the rotating window carousel
-
-All left-column elements use `AnimatedWrapper` with increasing delays (0ms → 400ms) for cascading fade-in.
+- The left column contains the heading, supporting copy, signup link and example link. Keep these visible in the prerendered HTML.
+- The right column contains the rotating `HeroDemoStack` window carousel.
 
 ## Hero Demo Stack (Window Carousel)
 
@@ -452,13 +446,13 @@ Animated number counter with:
 - Uses `requestAnimationFrame` with ease-out-cubic easing
 
 ### AnimatedWrapper (`animated-wrapper.tsx`)
-Scroll-triggered fade-in wrapper:
+Optional entrance movement wrapper:
 ```tsx
-<AnimatedWrapper delay={100} direction="up">
+<AnimatedWrapper delay={100}>
   {content}
 </AnimatedWrapper>
 ```
-- Directions: `up` (default), `left`, `right`
+- Content stays visible without JavaScript and respects reduced motion
 - Uses `useInView` hook with IntersectionObserver
 - `triggerOnce: true` - only animates once
 
@@ -992,23 +986,11 @@ The application is split across two Cloudflare services:
 
 ## Quick Deploy (Both Services)
 
+Run the checks below and build the Worker and Pages export from the same commit. After the local preview passes, publish both outputs.
+
 ```bash
-# 1. Build the app
-bun run build
-
-# 2. Deploy the app to Workers
-wrangler deploy
-
-# 3. Pre-render landing page from local wrangler dev
-bunx wrangler dev  # in one terminal
-bun run prerender  # in another terminal
-
-# 4. Copy files to landing-pages directory
-cp build/client/index.html landing-pages/
-cp -r build/client/assets landing-pages/
-
-# 5. Deploy landing page to Cloudflare Pages
-bunx wrangler pages deploy landing-pages/ --project-name=promptly-landing-pages
+bunx wrangler deploy --keep-vars
+bunx wrangler pages deploy build/landing-pages --project-name=promptly-landing-pages --branch=main
 ```
 
 ## App Deployment (Workers)
@@ -1020,8 +1002,8 @@ bunx wrangler pages deploy landing-pages/ --project-name=promptly-landing-pages
 
 ### Deploy Command
 ```bash
-bun run deploy
-# Runs: bun run build && wrangler deploy
+bun run build
+bunx wrangler deploy --keep-vars
 ```
 
 ### Post-Deployment Verification
@@ -1031,41 +1013,28 @@ bun run deploy
 
 ## Landing Page Deployment (Pages)
 
-The landing page is pre-rendered from a local wrangler dev server and deployed as static HTML.
-
-**IMPORTANT: Always pre-render from local wrangler dev, never from production.** The production URL (`promptlycms.com`) serves the Pages static site, so fetching from it is circular. Cloudflare edge features (like Rocket Loader) can also mangle script tags in the response, breaking the pre-rendered HTML.
+The public route list in `app/lib/marketing.ts` drives the static export, sitemap and preview checks. Use the local production build as the source. The deployed website already contains processed HTML.
 
 ```bash
-# Build the app
+# Terminal 1
 bun run build
+bunx wrangler dev --port 8787
 
-# Start local server (in one terminal)
-bunx wrangler dev
-
-# Pre-render from localhost (in another terminal)
+# Terminal 2, once the Worker is ready
 bun run prerender
+bunx wrangler@4.131.1 pages dev "$PWD/build/landing-pages" --cwd "$(mktemp -d)" --port 8788 --inspector-port 9233
 
-# Copy to landing-pages directory
-cp build/client/index.html landing-pages/
-cp -r build/client/assets landing-pages/
-
-# Deploy to Cloudflare Pages
-bunx wrangler pages deploy landing-pages/ --project-name=promptly-landing-pages
+# Terminal 3, once the Pages preview is ready
+bun run scripts/check-landing.ts
 ```
 
 ### Landing Page Files
-```
-landing-pages/
-├── index.html      # Prerendered HTML (gitignored)
-├── assets/         # JS/CSS bundles (gitignored)
-├── _headers        # Cloudflare Pages caching config (tracked)
-└── favicon.ico     # Site favicon (gitignored)
-```
 
-### Caching Configuration
-The `_headers` file configures aggressive edge caching:
-- `s-maxage=3600` - CDN caches for 1 hour
-- `stale-while-revalidate=86400` - Serve stale content while revalidating for 24 hours
+The export recreates `build/landing-pages/` with HTML for each public URL, a top-level 404, sitemap, robots file, favicon, manifest, fonts and hashed assets. Only deploy this generated directory. The tracked `landing-pages/` directory supplies source files for the export.
+
+The homepage revalidates its ETag. Fingerprinted assets and fonts are cached for a year. Check `landing-pages/_headers` before changing these rules.
+
+The Worker handles the Cloudflare route `http://www.promptlycms.com/*`. Keep this route limited to that host and scheme. Confirm all three domain variants redirect directly to the HTTPS apex with the original path and query. See the search checklist in `docs/seo.md`.
 
 ## Database Migrations
 
