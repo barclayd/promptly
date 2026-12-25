@@ -99,7 +99,7 @@ export const PromptExample = () => (
             </legend>
             {replies.map(({ label, version, text }, index) => (
               <div key={version} className="contents">
-                <label className="row-start-1 flex cursor-pointer items-center justify-center border-b-2 border-transparent px-1 py-3 text-center text-sm font-medium text-muted-foreground has-checked:border-indigo-600 has-checked:text-indigo-700 has-focus-visible:ring-2 has-focus-visible:ring-ring dark:has-checked:border-indigo-400 dark:has-checked:text-indigo-300">
+                <label className="relative row-start-1 flex cursor-pointer items-center justify-center border-b-2 border-transparent px-1 py-3 text-center text-sm font-medium text-muted-foreground has-checked:border-indigo-600 has-checked:text-indigo-700 has-focus-visible:ring-2 has-focus-visible:ring-ring dark:has-checked:border-indigo-400 dark:has-checked:text-indigo-300">
                   <input
                     type="radio"
                     name="sample-publish-state"

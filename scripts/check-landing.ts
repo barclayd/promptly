@@ -115,6 +115,20 @@ try {
     // Trigger the menu to verify that the exported scripts actually hydrate.
     await mobile.goto(path);
     await expect(mobile).toHaveTitle(title);
+    if (path === '/') {
+      for (const page of [staticPage, mobile]) {
+        const example = page.locator('#example');
+        const after = example
+          .locator('label')
+          .filter({ hasText: 'After publishing' });
+        await after.scrollIntoViewIfNeeded();
+        await after.click();
+        await expect(
+          example.getByText('Sample reply · v1.1.0'),
+        ).toBeInViewport();
+        await expect(after).toBeInViewport();
+      }
+    }
     await mobile.getByRole('button', { name: 'Open menu' }).click();
     await expect(
       mobile.getByRole('dialog', { name: 'Mobile navigation menu' }),
