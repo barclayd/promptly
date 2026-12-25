@@ -24,14 +24,11 @@ export const VariableBadge = ({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-medium transition-all duration-300',
+        'inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-medium motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.34,1.56,0.64,1)]',
         variantStyles[variant],
-        visible ? 'opacity-100 scale-100' : 'opacity-0 scale-0',
+        visible ? 'scale-100' : 'invisible scale-0',
         className,
       )}
-      style={{
-        animation: visible ? 'badge-pop 0.3s ease-out forwards' : 'none',
-      }}
     >
       <IconVariable className="size-3" />
       {name}
