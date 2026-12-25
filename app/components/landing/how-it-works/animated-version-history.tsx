@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { useInView } from '~/hooks/use-in-view';
+import { useEffect, useState } from 'react';
 import { cn } from '~/lib/utils';
+import { createDemoClock } from '../demo-clock';
 
 const VERSIONS = [
   { version: 'v1.0.0', time: '2 days ago', isLatest: false },
@@ -11,48 +11,31 @@ const VERSIONS = [
 const VERSION_DELAY = 300; // ms between each version appearing
 
 export const AnimatedVersionHistory = () => {
-  const { ref, isInView } = useInView({ threshold: 0.3, triggerOnce: true });
+  const [clock] = useState(createDemoClock);
   const [visibleVersions, setVisibleVersions] = useState<number>(0);
   const [showLivePulse, setShowLivePulse] = useState(false);
-  const timeoutRefs = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
-    // Clean up any existing timeouts
-    const cleanupTimeouts = () => {
-      timeoutRefs.current.forEach(clearTimeout);
-      timeoutRefs.current = [];
-    };
-
-    if (!isInView) {
-      cleanupTimeouts();
-      return;
-    }
-
-    // Animate versions appearing sequentially
-    VERSIONS.forEach((_, index) => {
-      const timeout = setTimeout(
-        () => {
-          setVisibleVersions(index + 1);
-
-          // Start pulse animation when last version appears
-          if (index === VERSIONS.length - 1) {
-            const pulseTimeout = setTimeout(() => {
-              setShowLivePulse(true);
-            }, 200);
-            timeoutRefs.current.push(pulseTimeout);
-          }
-        },
+    const cancel = VERSIONS.map((_, index) =>
+      clock.after(
+        () => setVisibleVersions(index + 1),
         VERSION_DELAY * (index + 1),
-      );
-      timeoutRefs.current.push(timeout);
-    });
-
-    return cleanupTimeouts;
-  }, [isInView]);
+      ),
+    );
+    cancel.push(
+      clock.after(
+        () => setShowLivePulse(true),
+        VERSION_DELAY * VERSIONS.length + 200,
+      ),
+    );
+    return () => {
+      for (const stop of cancel) stop();
+    };
+  }, [clock]);
 
   return (
     <div
-      ref={ref}
+      ref={clock.attach}
       className="rounded-xl border border-border/50 bg-card shadow-lg overflow-hidden"
     >
       <div className="p-4 space-y-3">

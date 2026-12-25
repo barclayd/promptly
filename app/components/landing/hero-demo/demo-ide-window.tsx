@@ -1,5 +1,6 @@
 import { IconFileTypeTs, IconJson } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef } from 'react';
+import { useDemoClock } from '../demo-clock';
 import { welcomeExample } from '../welcome-example';
 import { CodeBlock } from './animations';
 import { DemoWindowFrame } from './demo-window-frame';
@@ -13,35 +14,19 @@ export const DemoIdeWindow = ({
   isActive,
   onAnimationComplete,
 }: DemoIdeWindowProps) => {
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hasAnimated = useRef(false);
+  const clock = useDemoClock();
+  const cancelTimer = useRef<(() => void) | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const reset = useCallback(() => {
-    hasAnimated.current = false;
-  }, []);
-
   useEffect(() => {
-    if (!isActive) {
-      const resetTimer = setTimeout(reset, 600);
-      return () => clearTimeout(resetTimer);
-    }
-
-    if (hasAnimated.current) return;
-    hasAnimated.current = true;
-
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, [isActive, reset]);
+    if (isActive) return () => cancelTimer.current?.();
+  }, [isActive]);
 
   const handleCodeComplete = useCallback(() => {
-    timeoutRef.current = setTimeout(() => {
+    cancelTimer.current = clock.after(() => {
       onAnimationComplete?.();
     }, 800);
-  }, [onAnimationComplete]);
+  }, [clock, onAnimationComplete]);
 
   const handleCodeProgress = useCallback((chars: number) => {
     // Reset scroll to top at start, then auto-scroll as content grows

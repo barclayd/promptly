@@ -165,6 +165,11 @@ body {
   }
 }
 
+/* Pause in place, including the inline cursor animations in the demos. */
+[data-demo-paused] * {
+  animation-play-state: paused !important;
+}
+
 @keyframes shine {
   0% {
     background-position: 200% center;

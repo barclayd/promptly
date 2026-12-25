@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDemoClock } from '../../demo-clock';
 
 type CodeBlockProps = {
   code: string;
@@ -81,8 +82,9 @@ export const CodeBlock = ({
   showLineNumbers = false,
   className,
 }: CodeBlockProps) => {
+  const clock = useDemoClock();
   const [displayedChars, setDisplayedChars] = useState(0);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelTimer = useRef<(() => void) | null>(null);
 
   const tokens = tokenize(code);
 
@@ -96,20 +98,18 @@ export const CodeBlock = ({
         charIndex++;
         setDisplayedChars(charIndex);
         onProgress?.(charIndex);
-        timeoutRef.current = setTimeout(typeNextChar, charDelay);
+        cancelTimer.current = clock.after(typeNextChar, charDelay);
       } else {
         onComplete?.();
       }
     };
 
-    timeoutRef.current = setTimeout(typeNextChar, delay);
+    cancelTimer.current = clock.after(typeNextChar, delay);
 
     return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+      cancelTimer.current?.();
     };
-  }, [code, delay, charDelay, onComplete, onProgress]);
+  }, [clock, code, delay, charDelay, onComplete, onProgress]);
 
   // Build displayed tokens
   let remainingChars = displayedChars;

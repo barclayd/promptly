@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDemoClock } from '../../demo-clock';
 
 type NumberTickerProps = {
   value: number;
@@ -21,9 +22,10 @@ export const NumberTicker = ({
   suffix = '',
   className,
 }: NumberTickerProps) => {
+  const clock = useDemoClock();
   const [displayValue, setDisplayValue] = useState(from);
-  const rafRef = useRef<number | null>(null);
-  const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelFrame = useRef<(() => void) | null>(null);
+  const cancelDelay = useRef<(() => void) | null>(null);
   const startTimeRef = useRef<number | null>(null);
   const startValueRef = useRef(from);
   const isFirstRender = useRef(true);
@@ -49,32 +51,28 @@ export const NumberTicker = ({
       setDisplayValue(currentValue);
 
       if (progress < 1) {
-        rafRef.current = requestAnimationFrame(animate);
+        cancelFrame.current = clock.frame(animate);
       }
     };
 
     const startAnimation = () => {
-      rafRef.current = requestAnimationFrame(animate);
+      cancelFrame.current = clock.frame(animate);
     };
 
     // Only apply delay on first render
     if (isFirstRender.current && delay > 0) {
       isFirstRender.current = false;
-      delayTimerRef.current = setTimeout(startAnimation, delay);
+      cancelDelay.current = clock.after(startAnimation, delay);
     } else {
       isFirstRender.current = false;
       startAnimation();
     }
 
     return () => {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
-      if (delayTimerRef.current) {
-        clearTimeout(delayTimerRef.current);
-      }
+      cancelFrame.current?.();
+      cancelDelay.current?.();
     };
-  }, [value, duration, delay]);
+  }, [clock, value, duration, delay]);
 
   const formattedValue = displayValue.toFixed(decimals);
   const formattedFinalValue = value.toFixed(decimals);

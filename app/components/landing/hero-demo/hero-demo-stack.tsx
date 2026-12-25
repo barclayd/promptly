@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { cn } from '~/lib/utils';
+import { useDemoClock } from '../demo-clock';
 import { DemoEditorWindow } from './demo-editor-window';
 import { DemoIdeWindow } from './demo-ide-window';
 import { DemoOutputWindow } from './demo-output-window';
@@ -26,19 +27,19 @@ type AnimatedLabelProps = {
 };
 
 const AnimatedLabel = ({ text, emoji }: AnimatedLabelProps) => {
+  const clock = useDemoClock();
   const [displayedLabel, setDisplayedLabel] = useState({ text, emoji });
   const [isAnimating, setIsAnimating] = useState(false);
 
   useEffect(() => {
     if (text !== displayedLabel.text) {
       setIsAnimating(true);
-      const timeout = setTimeout(() => {
+      return clock.after(() => {
         setDisplayedLabel({ text, emoji });
         setIsAnimating(false);
       }, 200);
-      return () => clearTimeout(timeout);
     }
-  }, [text, emoji, displayedLabel.text]);
+  }, [clock, text, emoji, displayedLabel.text]);
 
   return (
     <div
@@ -103,46 +104,18 @@ const getPositionStyles = (position: number): React.CSSProperties => {
 };
 
 export const HeroDemoStack = ({ className }: HeroDemoStackProps) => {
+  const clock = useDemoClock();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const scheduleNext = useCallback(() => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-
-    setActiveIndex((prev) => {
-      const next = (prev + 1) % WINDOW_COUNT;
-      // Give output window (index 3) extra time for its longer animation
-      const isOutputWindow = next === WINDOW_COUNT - 1;
-      const delay = isOutputWindow
-        ? WINDOW_DURATION + FINAL_WINDOW_PAUSE
-        : WINDOW_DURATION;
-
-      timeoutRef.current = setTimeout(scheduleNext, delay);
-      return next;
-    });
-  }, []);
 
   useEffect(() => {
-    if (isPaused) {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      return;
-    }
-
-    // Start the cycle
-    timeoutRef.current = setTimeout(scheduleNext, WINDOW_DURATION);
-
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, [scheduleNext, isPaused]);
+    if (isPaused) return;
+    const extra = activeIndex === WINDOW_COUNT - 1 ? FINAL_WINDOW_PAUSE : 0;
+    return clock.after(
+      () => setActiveIndex((index) => (index + 1) % WINDOW_COUNT),
+      WINDOW_DURATION + extra,
+    );
+  }, [clock, activeIndex, isPaused]);
 
   // Calculate position for each window based on activeIndex
   const getWindowPosition = (windowIndex: number): number => {

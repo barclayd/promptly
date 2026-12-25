@@ -1,5 +1,6 @@
 import { IconArrowRight } from '@tabler/icons-react';
 import { Button } from '~/components/ui/button';
+import { DemoRegion } from './demo-clock';
 import { HeroDemoStack } from './hero-demo/hero-demo-stack';
 
 export const HeroSection = () => {
@@ -70,7 +71,7 @@ export const HeroSection = () => {
 
           {/* Right: Animated Demo Stack */}
           <div className="min-w-0 lg:pl-8">
-            <div className="relative">
+            <DemoRegion className="relative">
               <HeroDemoStack className="w-full max-w-xl mx-auto lg:mx-0" />
               {/* Decorative elements */}
               <div
@@ -81,7 +82,7 @@ export const HeroSection = () => {
                 className="absolute -bottom-8 -right-8 size-24 rounded-full bg-gradient-to-br from-pink-500/20 to-orange-500/20 blur-xl"
                 aria-hidden="true"
               />
-            </div>
+            </DemoRegion>
           </div>
         </div>
       </div>

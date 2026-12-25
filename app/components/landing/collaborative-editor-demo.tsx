@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '~/lib/utils';
+import { useDemoClock } from './demo-clock';
 
 type Collaborator = {
   id: string;
@@ -58,10 +59,11 @@ type CollaborativeEditorDemoProps = {
 export const CollaborativeEditorDemo = ({
   isVisible = true,
 }: CollaborativeEditorDemoProps) => {
+  const clock = useDemoClock();
   const [collaborators, setCollaborators] =
     useState<Collaborator[]>(COLLABORATORS);
   const [displayText, setDisplayText] = useState(PROMPT_TEXT);
-  const animationRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelAnimation = useRef<(() => void) | null>(null);
   const hasStarted = useRef(false);
   const isAnimatingRef = useRef(false);
 
@@ -131,12 +133,12 @@ export const CollaborativeEditorDemo = ({
 
     const animate = () => {
       moveCursors();
-      animationRef.current = setTimeout(animate, 800 + Math.random() * 600);
+      cancelAnimation.current = clock.after(animate, 800 + Math.random() * 600);
     };
 
     // Start animation after a short delay
-    animationRef.current = setTimeout(animate, 500);
-  }, []);
+    cancelAnimation.current = clock.after(animate, 500);
+  }, [clock]);
 
   // Initialize animation when component becomes visible
   useEffect(() => {
@@ -144,9 +146,9 @@ export const CollaborativeEditorDemo = ({
       // Reset everything when not visible
       hasStarted.current = false;
       isAnimatingRef.current = false;
-      if (animationRef.current) {
-        clearTimeout(animationRef.current);
-        animationRef.current = null;
+      if (cancelAnimation.current) {
+        cancelAnimation.current();
+        cancelAnimation.current = null;
       }
       return;
     }
@@ -160,22 +162,22 @@ export const CollaborativeEditorDemo = ({
     setDisplayText(PROMPT_TEXT);
 
     // Small delay to ensure state is settled before animation starts
-    const startDelay = setTimeout(() => {
+    const cancelStart = clock.after(() => {
       runAnimation();
     }, 50);
 
     return () => {
       // Clean up on unmount or when effect re-runs
-      clearTimeout(startDelay);
-      if (animationRef.current) {
-        clearTimeout(animationRef.current);
-        animationRef.current = null;
+      cancelStart();
+      if (cancelAnimation.current) {
+        cancelAnimation.current();
+        cancelAnimation.current = null;
       }
       // Reset refs so animation can restart on next mount
       hasStarted.current = false;
       isAnimatingRef.current = false;
     };
-  }, [isVisible, runAnimation]);
+  }, [clock, isVisible, runAnimation]);
 
   // Render text with cursors
   const renderTextWithCursors = () => {
