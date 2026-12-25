@@ -4,7 +4,9 @@ import { CamelCasePlugin, Kysely } from 'kysely';
 import { D1Dialect } from 'kysely-d1';
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { cloudflareContext } from '~/context';
+import { marketingEvent } from '~/lib/acquisition.server';
 import { maintainAuthoring } from '~/lib/authoring/outbox.server';
+import { isMarketingPath, marketingOrigin } from '~/lib/marketing';
 import { isMcpEnabled, isMcpProtocolPath } from '~/lib/mcp/config.server';
 import { handleMcpOAuth } from '~/lib/mcp/oauth.server';
 import { cleanupMcpTestRuns } from '~/lib/mcp/test-runs.server';
@@ -146,10 +148,6 @@ const requestHandler = createRequestHandler(
   import.meta.env.MODE,
 );
 
-// Landing page is served as a static asset (build/client/index.html)
-// No Worker code needed - Cloudflare serves it directly from CDN
-// This function is kept as a fallback for non-GET requests or if static asset is missing
-
 const PROBE_PATTERNS = [
   '.env',
   '.git',
@@ -166,6 +164,19 @@ export default {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // The HTTP www route otherwise has no origin. Keep path and query
+    // intact, even for paths beginning with two slashes.
+    if (url.hostname === 'www.promptlycms.com') {
+      url.protocol = 'https:';
+      url.host = new URL(marketingOrigin).host;
+      url.port = '';
+      return Response.redirect(url.href, 301);
+    }
+
+    if (/^\/api\/marketing\/(entry|signup|sales)$/.test(url.pathname)) {
+      return marketingEvent(request, url.pathname);
+    }
 
     // Reject bot/security probes early to save CPU
     if (PROBE_PATTERNS.some((p) => url.pathname.includes(p))) {
@@ -193,6 +204,24 @@ export default {
         headers,
       });
     };
+
+    // Public documents live on Pages, including the policies previously
+    // linked relative to the sign-up and login routes.
+    if (isAppHost && (request.method === 'GET' || request.method === 'HEAD')) {
+      const path = url.pathname.replace(/\/+$/, '');
+      if (
+        path === '/terms-and-conditions' ||
+        path === '/login/terms-and-conditions'
+      ) {
+        return Response.redirect(`${marketingOrigin}/terms`, 301);
+      }
+      if (path === '/privacy-policy') {
+        return Response.redirect(`${marketingOrigin}/privacy`, 301);
+      }
+      if (isMarketingPath(path)) {
+        return Response.redirect(marketingOrigin + path, 301);
+      }
+    }
 
     // Redirect app subdomain root based on session cookie presence.
     // Lightweight check avoids betterAuth instantiation + D1 query (~3-5ms CPU).

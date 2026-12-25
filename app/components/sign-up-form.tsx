@@ -309,14 +309,24 @@ export const SignUpForm = ({
         </CardContent>
       </Card>
       <FieldDescription className="px-6 text-center">
-        By clicking continue, you agree to our{' '}
-        <NavLink to="/terms-and-conditions" className="underline">
-          Terms of Service
-        </NavLink>{' '}
+        Read our{' '}
+        <a
+          href="https://promptlycms.com/terms"
+          className="underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          service details
+        </a>{' '}
         and{' '}
-        <NavLink to="/privacy-policy" className="underline">
-          Privacy Policy
-        </NavLink>
+        <a
+          href="https://promptlycms.com/privacy"
+          className="underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          privacy information
+        </a>
         .
       </FieldDescription>
     </div>

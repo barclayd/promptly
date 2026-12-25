@@ -4,10 +4,18 @@ import {
   type RouteConfig,
   route,
 } from '@react-router/dev/routes';
+import { marketingPaths } from './lib/marketing';
 
 export default [
   // Public landing page at root
   index('./routes/landing.tsx'),
+  ...marketingPaths
+    .filter((path) => path !== '/')
+    .map((path) =>
+      route(path.slice(1), './routes/marketing.tsx', {
+        id: `marketing${path}`,
+      }),
+    ),
 
   // API routes
   route('api/set-theme', './routes/api/set-theme.ts'),

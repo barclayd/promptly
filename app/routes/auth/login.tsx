@@ -16,7 +16,7 @@ export const meta = ({}: Route.MetaArgs) => [
   { title: 'Promptly' },
   {
     name: 'description',
-    content: 'Login | The CMS for building AI at scale',
+    content: 'Login | The prompt CMS for teams building with AI',
   },
 ];
 

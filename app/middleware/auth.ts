@@ -1,6 +1,7 @@
 import { type MiddlewareFunction, redirect } from 'react-router';
 import { authContext, sessionContext, userContext } from '~/context';
 import { getAuth } from '~/lib/auth.server';
+import { isMarketingPath } from '~/lib/marketing';
 
 const publicRoutes = [
   '/login',
@@ -14,7 +15,7 @@ const publicRoutes = [
 ];
 
 const isPublicRoute = (pathname: string) =>
-  pathname === '/' ||
+  isMarketingPath(pathname) ||
   publicRoutes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );

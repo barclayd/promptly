@@ -6,7 +6,8 @@ test('landing page displays for unauthenticated users', async ({ page }) => {
   // Should see the hero section
   await expect(
     page.getByRole('heading', {
-      name: /your prompts don't belong in your codebase/i,
+      level: 1,
+      name: 'The prompt CMS for teams building with AI',
     }),
   ).toBeVisible();
 
@@ -22,7 +23,9 @@ test('landing page displays for unauthenticated users', async ({ page }) => {
 
   // Should see section headings
   await expect(
-    page.getByRole('heading', { name: /the pain of prompts in code/i }),
+    page.getByRole('heading', {
+      name: /your prompts don't belong in your codebase/i,
+    }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: /prompts deserve their own home/i }),
@@ -67,11 +70,12 @@ test('pricing section displays three tiers', async ({ page }) => {
     page.getByRole('heading', { name: 'Pro', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Team', exact: true }),
+    page.getByRole('heading', { name: 'Enterprise', exact: true }),
   ).toBeVisible();
 
-  // Popular badge on Pro tier
-  await expect(page.getByText('Most Popular')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Contact sales' }),
+  ).toHaveAttribute('href', '/contact');
 });
 
 test('FAQ accordion expands and collapses', async ({ page }) => {
@@ -84,27 +88,16 @@ test('FAQ accordion expands and collapses', async ({ page }) => {
   });
   await faqSection.scrollIntoViewIfNeeded();
 
-  // Find the first FAQ trigger
-  const firstFaq = page.getByRole('button', {
-    name: /what is promptly/i,
-  });
-  await expect(firstFaq).toBeVisible();
-
-  // Click to expand
-  await firstFaq.click();
-
-  // Content should be visible
-  await expect(
-    page.getByText(/prompt management platform that lets teams create/i),
-  ).toBeVisible();
-
-  // Click to collapse
-  await firstFaq.click();
-
-  // Content should be hidden (accordion collapses)
-  await expect(
-    page.getByText(/prompt management platform that lets teams create/i),
-  ).toBeHidden();
+  const question = page.locator('#faq summary').first();
+  const answer = page.getByText(
+    /A prompt CMS stores AI prompts outside your codebase/,
+  );
+  await expect(question).toHaveText(/What is a prompt CMS/);
+  await expect(answer).toBeVisible();
+  await question.click();
+  await expect(answer).toBeHidden();
+  await question.click();
+  await expect(answer).toBeVisible();
 });
 
 test('CTA buttons link to signup and login', async ({ page }) => {
@@ -161,3 +154,45 @@ test('mobile menu opens and closes', async ({ page }) => {
     mobileNav.getByRole('link', { name: /Features/i }),
   ).toBeVisible();
 });
+
+test('the public homepage identifies the prompt CMS and its publisher', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle(
+    'The Prompt CMS for Teams Building with AI | Promptly',
+  );
+  const graph = JSON.parse(
+    await page.locator('script[type="application/ld+json"]').innerText(),
+  );
+  expect(graph['@graph']).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ '@type': 'Organization', name: 'Promptly' }),
+      expect.objectContaining({
+        '@type': 'WebSite',
+        url: 'https://promptlycms.com/',
+      }),
+    ]),
+  );
+  await page.getByRole('link', { name: 'Contact sales' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Contact Promptly',
+  );
+  await expect(page.getByRole('link', { name: 'Email sales' })).toHaveAttribute(
+    'href',
+    'mailto:enquiries@danbarclay.dev?subject=Promptly%20sales%20enquiry',
+  );
+});
+
+for (const path of ['/sign-up', '/login']) {
+  test(`${path} links to the public service and privacy information`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    for (const slug of ['terms', 'privacy']) {
+      await expect(
+        page.locator(`a[href="https://promptlycms.com/${slug}"]`),
+      ).toBeVisible();
+    }
+  });
+}

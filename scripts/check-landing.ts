@@ -1,0 +1,133 @@
+/**
+ * Test the exported Pages site, including redirects and hydration that the
+ * React Router dev server cannot exercise. Run after bun run prerender.
+ *
+ * bunx wrangler@4.131.1 pages dev "$PWD/build/landing-pages" --cwd "$(mktemp -d)" --port 8788 --inspector-port 9233
+ * bun run scripts/check-landing.ts
+ */
+import assert from 'node:assert/strict';
+import { chromium, expect } from '@playwright/test';
+import { marketingOrigin, marketingPaths } from '../app/lib/marketing';
+
+const preview = 'http://localhost:8788';
+const get = async (path: string, status = 200) => {
+  const response = await fetch(preview + path, { redirect: 'manual' });
+  assert.equal(response.status, status, path);
+  return response;
+};
+
+const robots = await get('/robots.txt');
+assert.match(robots.headers.get('content-type') ?? '', /^text\/plain/);
+assert(
+  (await robots.text()).includes(`Sitemap: ${marketingOrigin}/sitemap.xml`),
+);
+const sitemap = await get('/sitemap.xml');
+assert.match(sitemap.headers.get('content-type') ?? '', /^application\/xml/);
+const xml = await sitemap.text();
+assert.deepEqual(
+  [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]),
+  marketingPaths.map((path) => marketingOrigin + path),
+);
+const missing = await get('/guides/does-not-exist', 404);
+assert.match(await missing.text(), /Page not found/);
+
+const browser = await chromium.launch();
+try {
+  const staticPage = await browser.newPage({
+    baseURL: preview,
+    javaScriptEnabled: false,
+  });
+  const mobile = await browser.newPage({
+    baseURL: preview,
+    viewport: { width: 390, height: 844 },
+  });
+  // Keep the check independent of third-party image and video CDNs.
+  for (const page of [staticPage, mobile]) {
+    await page.route('**/*', (route) =>
+      route.request().url().startsWith(preview)
+        ? route.continue()
+        : route.abort(),
+    );
+  }
+  const errors: string[] = [];
+  const titles = new Set<string>();
+  const targets = new Set<string>();
+  const links = new Set<string>();
+  mobile.on('pageerror', (error) => errors.push(error.message));
+  mobile.on('response', (response) => {
+    if (response.url().startsWith(preview) && response.status() >= 400) {
+      errors.push(`${response.status()} ${response.url()}`);
+    }
+  });
+
+  for (const path of marketingPaths) {
+    const filename = path === '/' ? '/index.html' : `${path}.html`;
+    const redirect = await get(filename, 308);
+    assert.equal(redirect.headers.get('location'), path, filename);
+    const response = await staticPage.goto(path);
+    assert.equal(response?.status(), 200, path);
+    assert.equal(staticPage.url(), preview + path);
+    await expect(staticPage.locator('link[rel=canonical]')).toHaveAttribute(
+      'href',
+      marketingOrigin + path,
+    );
+    await expect(staticPage.locator('meta[name=description]')).toHaveAttribute(
+      'content',
+      /\S/,
+    );
+    await expect(
+      staticPage.locator('meta[name=robots][content*=noindex]'),
+    ).toHaveCount(0);
+    await expect(staticPage.locator('h1')).toBeVisible();
+    const title = await staticPage.title();
+    assert(
+      title && !titles.has(title),
+      `Missing or duplicate title at ${path}`,
+    );
+    titles.add(title);
+
+    targets.add(path);
+    const ids = await staticPage
+      .locator('[id]')
+      .evaluateAll((items) => items.map((el) => el.id));
+    for (const id of ids) targets.add(`${path}#${id}`);
+    const hrefs = await staticPage.evaluate(() =>
+      Array.from(document.links, (link) => link.href),
+    );
+    for (const href of hrefs) {
+      const url = new URL(href);
+      if ([preview, marketingOrigin].includes(url.origin))
+        links.add(url.pathname + url.hash);
+    }
+
+    if (path === '/') {
+      for (const id of ['features', 'pricing', 'example', 'faq']) {
+        await expect(staticPage.locator(`#${id}`)).toBeVisible();
+      }
+      await expect(staticPage.locator('#faq details[open] p')).toBeVisible();
+      JSON.parse(
+        await staticPage
+          .locator('script[type="application/ld+json"]')
+          .innerText(),
+      );
+    }
+
+    // Trigger the menu to verify that the exported scripts actually hydrate.
+    await mobile.goto(path);
+    await expect(mobile).toHaveTitle(title);
+    await mobile.getByRole('button', { name: 'Open menu' }).click();
+    await expect(
+      mobile.getByRole('dialog', { name: 'Mobile navigation menu' }),
+    ).toBeVisible();
+    assert.deepEqual(
+      errors,
+      [],
+      `Hydration or asset errors on ${path}: ${errors.join(', ')}`,
+    );
+    console.log(`Checked ${path}`);
+  }
+  for (const link of links)
+    assert(targets.has(link), `Broken internal link: ${link}`);
+} finally {
+  await browser.close();
+}
