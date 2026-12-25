@@ -4,7 +4,7 @@ import {
   IconCode,
   IconPencil,
 } from '@tabler/icons-react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Badge } from '~/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { AnimatedWrapper } from './animated-wrapper';
@@ -14,71 +14,57 @@ import { MultiLanguageIdeDemo } from './multi-language-ide-demo';
 const solutionTabs = [
   {
     value: 'editors',
-    label: 'For Editors',
+    label: 'For writers',
     icon: IconPencil,
-    badge: 'No code',
+    badge: 'Editor',
     headline: 'Write prompts like documents',
     description:
-      'A familiar editing experience with syntax highlighting, variables, and live preview. Test prompts instantly and see exactly what your users will experience.',
+      'Refine the instructions your model reads. Try a few different customer requests to check where the wording works and where it needs another pass.',
     benefits: [
-      'Visual prompt editor with live preview',
-      'Test with sample data before publishing',
-      'Real-time collaboration with your team',
-      'Version comparison and rollback',
+      'Add variables to a prompt',
+      'Test a draft with sample inputs',
+      'Compare versions before publishing',
     ],
   },
   {
     value: 'developers',
-    label: 'For Developers',
+    label: 'For developers',
     icon: IconCode,
     badge: 'TypeScript',
-    headline: 'Type-safe prompts, zero maintenance',
-    description:
-      'Install our SDK, call your prompts by name, and get full TypeScript types automatically. No more managing string templates or syncing prompt changes.',
+    headline: 'Keep a stable prompt ID in your app',
+    description: (
+      <>
+        Generate types for your template variables and fetch a version with the{' '}
+        <a
+          href="https://docs.promptlycms.com/guides/fetching-prompts/"
+          className="text-indigo-700 dark:text-indigo-300 underline underline-offset-4"
+        >
+          TypeScript SDK
+        </a>
+        .
+      </>
+    ),
     benefits: [
-      "Built with support for Vercel's AI SDK",
-      'Full TypeScript autocomplete',
-      'Zod schema validation built-in',
-      'Automatic sync when prompts change',
+      'Pass model settings to the Vercel AI SDK',
+      'Validate prompt inputs with Zod schemas',
+      'Pin a version for a repeatable test',
     ],
   },
   {
-    value: 'business',
-    label: 'For Business',
+    value: 'product',
+    label: 'For product managers',
     icon: IconBriefcase,
-    badge: 'Insights',
-    headline: 'Visibility into every AI interaction',
+    badge: 'Testing',
+    headline: 'Review changes against the same request',
     description:
-      'Track costs per prompt, set spending alerts, and understand how your AI features perform. Make data-driven decisions about your AI investment.',
+      'Give the team a set of sample inputs for a feature. Review how each prompt handles them before deciding which version to publish.',
     benefits: [
-      'Real-time cost tracking per prompt',
-      'Usage analytics and trends',
-      'Budget alerts before overspending',
-      'Team activity and audit logs',
+      'Review a shared draft',
+      'Compare replies on the same ticket',
+      'Estimate model costs using token counts',
     ],
   },
 ];
-
-const docsLink =
-  'text-indigo-600 dark:text-indigo-400 hover:underline font-medium';
-
-const richDescriptions: Record<string, ReactNode> = {
-  developers: (
-    <>
-      Install our{' '}
-      <a
-        href="https://docs.promptlycms.com"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={docsLink}
-      >
-        SDK
-      </a>
-      , call your prompts by name, and get full TypeScript types automatically.
-      No more managing string templates or syncing prompt changes.
-    </>
-  ),
-};
 
 export const SolutionSection = () => {
   const [activeTab, setActiveTab] = useState('editors');
@@ -106,8 +92,7 @@ export const SolutionSection = () => {
             Prompts deserve their own home
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            A dedicated platform where everyone on your team can contribute to
-            your AI features.
+            Writers, developers and product managers work on the same prompts.
           </p>
         </AnimatedWrapper>
 
@@ -117,15 +102,16 @@ export const SolutionSection = () => {
             className="w-full"
             onValueChange={setActiveTab}
           >
-            <TabsList className="w-full max-w-md mx-auto grid grid-cols-3 h-auto p-1 mb-12">
+            <TabsList className="w-full max-w-2xl mx-auto grid grid-cols-3 h-auto p-1 mb-12">
               {solutionTabs.map((tab) => (
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="flex items-center gap-2 py-2.5 data-[state=active]:shadow-md"
+                  aria-label={tab.label}
+                  className="flex min-h-11 items-center gap-2 py-2.5 data-[state=active]:shadow-md"
                 >
-                  <tab.icon className="size-4" />
-                  <span className="hidden sm:inline">{tab.label}</span>
+                  <tab.icon aria-hidden="true" className="size-4" />
+                  <span className="hidden md:inline">{tab.label}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -145,7 +131,7 @@ export const SolutionSection = () => {
                       {tab.headline}
                     </h3>
                     <p className="text-lg text-muted-foreground leading-relaxed">
-                      {richDescriptions[tab.value] ?? tab.description}
+                      {tab.description}
                     </p>
                     <ul className="space-y-3">
                       {tab.benefits.map((benefit) => (
@@ -186,35 +172,22 @@ const TabVisual = ({ tab, isActive }: { tab: string; isActive: boolean }) => {
   }
 
   return (
-    <div className="rounded-2xl border border-border/50 bg-card shadow-xl shadow-black/5 dark:shadow-black/20 overflow-hidden">
-      <div className="p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Cost Overview</span>
-          <span className="text-xs text-muted-foreground">Last 7 days</span>
-        </div>
-        <div className="space-y-4">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-3xl font-bold">$127.45</p>
-              <p className="text-sm text-muted-foreground">Total spend</p>
-            </div>
-            <div className="text-right">
-              <p className="text-sm font-medium text-emerald-500">-12%</p>
-              <p className="text-xs text-muted-foreground">vs last week</p>
-            </div>
-          </div>
-          {/* Mini chart visualization */}
-          <div className="flex items-end gap-1 h-16">
-            {[40, 65, 45, 80, 55, 70, 50].map((height) => (
-              <div
-                key={height}
-                className="flex-1 rounded-t bg-indigo-500/20 dark:bg-indigo-400/20"
-                style={{ height: `${height}%` }}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
+    <div className="rounded-2xl border bg-card p-6 shadow-xl shadow-black/5 dark:shadow-black/20">
+      <p className="text-sm font-medium text-muted-foreground">Sample input</p>
+      <p className="pt-2 pb-5">
+        My delivery was due yesterday. What should I do?
+      </p>
+      <p className="border-t pt-5 text-sm font-medium text-muted-foreground">
+        Published reply
+      </p>
+      <p className="pt-2 pb-5">Sorry your delivery is late.</p>
+      <p className="border-t pt-5 text-sm font-medium text-indigo-700 dark:text-indigo-300">
+        Draft reply
+      </p>
+      <p className="pt-2">
+        Sorry your delivery is late. Could you send your order number so we can
+        check the tracking?
+      </p>
     </div>
   );
 };

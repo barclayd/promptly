@@ -1,6 +1,7 @@
 import { IconVariable } from '@tabler/icons-react';
 import { cn } from '~/lib/utils';
 import { DemoWindowFrame } from '../hero-demo/demo-window-frame';
+import { welcomeSystem } from '../welcome-example';
 
 type StaticVariableBadgeProps = {
   name: string;
@@ -53,9 +54,7 @@ export const StaticEditorWindow = () => {
 
         {/* Prompt content */}
         <div className="text-xs sm:text-sm leading-relaxed text-foreground/90 font-mono">
-          <span>You are a friendly customer success assistant for </span>
-          <StaticVariableBadge name="company_name" variant="company" />
-          <span>.</span>
+          <span>{welcomeSystem}</span>
 
           {/* User prompt label */}
           <div className="flex items-center gap-2 text-muted-foreground text-[10px] mt-3 mb-1">
@@ -65,11 +64,13 @@ export const StaticEditorWindow = () => {
             <span className="font-sans">prompt</span>
           </div>
 
-          <span>Write a warm welcome email for </span>
+          <span>Welcome </span>
           <StaticVariableBadge name="user_name" variant="user" />
-          <span> who just signed up for the </span>
+          <span> to the </span>
           <StaticVariableBadge name="plan_type" variant="plan" />
-          <span> plan.</span>
+          <span> plan at </span>
+          <StaticVariableBadge name="company_name" variant="company" />
+          <span>.</span>
         </div>
       </div>
     </DemoWindowFrame>

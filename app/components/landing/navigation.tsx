@@ -1,6 +1,5 @@
 import { IconArrowRight, IconMenu2, IconX } from '@tabler/icons-react';
 import { useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router';
 import { Button } from '~/components/ui/button';
 import { cn } from '~/lib/utils';
 
@@ -20,26 +19,31 @@ const getScrolledServer = () => false;
 
 const navLinks = [
   {
+    label: 'Example',
+    href: '/#example',
+    description: 'Compare a draft and a published prompt',
+  },
+  {
     label: 'Features',
-    href: '#features',
-    description: 'What makes Promptly special',
+    href: '/#features',
+    description: 'Explore the editor and developer tools',
   },
   {
     label: 'Demo',
-    href: '#demo',
+    href: '/#demo',
     description: 'See Promptly in 60 seconds',
   },
   {
-    label: 'For Developers',
+    label: 'Docs',
     href: 'https://docs.promptlycms.com',
     description: 'API and SDK documentation',
   },
   {
     label: 'Pricing',
-    href: '#pricing',
+    href: '/#pricing',
     description: 'Plans for every team size',
   },
-  { label: 'FAQ', href: '#faq', description: 'Common questions answered' },
+  { label: 'FAQ', href: '/#faq', description: 'Common questions answered' },
 ];
 
 type NavigationProps = {
@@ -75,7 +79,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav className="flex h-16 items-center justify-between">
             {/* Logo */}
-            <Link to="/" className="flex items-center gap-2 group">
+            <a href="/" className="flex items-center gap-2 group">
               <img
                 src="https://images.keepfre.sh/app/icons/promptly/promptly-light_64x64.webp"
                 alt=""
@@ -95,11 +99,11 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
               <span className="font-semibold text-lg tracking-tight">
                 Promptly
               </span>
-            </Link>
+            </a>
 
             {/* Desktop Nav */}
             <nav
-              className="hidden md:flex items-center gap-1"
+              className="hidden lg:flex items-center gap-1"
               aria-label="Main navigation"
             >
               {navLinks.map((link) => {
@@ -121,17 +125,23 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
             </nav>
 
             {/* Desktop CTAs */}
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-3">
               {isAuthenticated ? (
-                <Button asChild className="shadow-lg shadow-primary/25">
-                  <Link to="/dashboard">Go to Dashboard</Link>
+                <Button
+                  asChild
+                  className="shadow-lg shadow-primary/15 dark:shadow-none"
+                >
+                  <a href="/dashboard">Go to Dashboard</a>
                 </Button>
               ) : (
                 <>
                   <Button variant="ghost" asChild>
                     <a href="https://app.promptlycms.com/login">Log in</a>
                   </Button>
-                  <Button asChild className="shadow-lg shadow-primary/25">
+                  <Button
+                    asChild
+                    className="shadow-lg shadow-primary/15 dark:shadow-none"
+                  >
                     <a href="https://app.promptlycms.com/sign-up">Start free</a>
                   </Button>
                 </>
@@ -142,7 +152,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="md:hidden relative size-10 flex items-center justify-center rounded-lg hover:bg-accent/50 transition-colors"
+              className="lg:hidden relative size-10 flex items-center justify-center rounded-lg hover:bg-accent/50 transition-colors"
               aria-label="Open menu"
             >
               <IconMenu2 className="size-5" />
@@ -154,12 +164,13 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
       {/* Mobile Menu - Full Screen Overlay */}
       <div
         className={cn(
-          'fixed inset-0 z-[100] md:hidden transition-all duration-500',
+          'fixed inset-0 z-[100] lg:hidden transition-all duration-500',
           mobileOpen
             ? 'opacity-100 pointer-events-auto'
             : 'opacity-0 pointer-events-none',
         )}
         role="dialog"
+        inert={!mobileOpen}
         aria-modal="true"
         aria-label="Mobile navigation menu"
         onKeyDown={(e) => e.key === 'Escape' && closeMobileMenu()}
@@ -201,9 +212,9 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
         </div>
 
         {/* Content */}
-        <div className="relative h-full flex flex-col">
+        <div className="relative h-full overflow-y-auto overscroll-contain flex flex-col">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 h-16">
+          <div className="flex items-center justify-between px-4 h-16 shrink-0">
             <div
               className={cn(
                 'flex items-center gap-2 transition-all duration-500 delay-75',
@@ -248,7 +259,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
           </div>
 
           {/* Navigation Links */}
-          <div className="flex-1 flex flex-col justify-center px-6 pt-4">
+          <div className="flex-1 flex flex-col justify-center px-6 pt-1">
             <nav className="space-y-2">
               {navLinks.map((link, index) => {
                 const isExternal = link.href.startsWith('http');
@@ -262,7 +273,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                     })}
                     onClick={closeMobileMenu}
                     className={cn(
-                      'group block py-4 transition-all',
+                      'group block py-2 transition-all',
                       mobileOpen
                         ? 'opacity-100 translate-x-0'
                         : 'opacity-0 -translate-x-8',
@@ -276,7 +287,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-2xl font-semibold text-foreground group-hover:text-indigo-500 transition-colors">
+                        <span className="text-xl font-semibold text-foreground group-hover:text-indigo-500 transition-colors">
                           {link.label}
                         </span>
                         <p className="text-sm text-muted-foreground mt-0.5">
@@ -285,7 +296,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                       </div>
                       <IconArrowRight className="size-5 text-muted-foreground/50 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all" />
                     </div>
-                    <div className="mt-4 h-px bg-gradient-to-r from-border via-border/50 to-transparent" />
+                    <div className="mt-2 h-px bg-gradient-to-r from-border via-border/50 to-transparent" />
                   </a>
                 );
               })}
@@ -299,7 +310,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                 asChild
                 size="lg"
                 className={cn(
-                  'w-full h-14 text-base shadow-lg shadow-primary/25 transition-all',
+                  'w-full h-14 text-base shadow-lg shadow-primary/15 dark:shadow-none transition-all',
                   mobileOpen
                     ? 'opacity-100 translate-y-0'
                     : 'opacity-0 translate-y-4',
@@ -309,10 +320,10 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                   transitionDelay: mobileOpen ? '400ms' : '0ms',
                 }}
               >
-                <Link to="/dashboard" onClick={closeMobileMenu}>
+                <a href="/dashboard" onClick={closeMobileMenu}>
                   Go to Dashboard
                   <IconArrowRight className="size-5 ml-2" />
-                </Link>
+                </a>
               </Button>
             ) : (
               <>
@@ -320,7 +331,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                   asChild
                   size="lg"
                   className={cn(
-                    'w-full h-14 text-base shadow-lg shadow-primary/25 transition-all',
+                    'w-full h-14 text-base shadow-lg shadow-primary/15 dark:shadow-none transition-all',
                     mobileOpen
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-4',

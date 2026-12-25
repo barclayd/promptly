@@ -15,9 +15,9 @@ const WINDOW_COUNT = 4;
 
 const WINDOW_LABELS = [
   { text: 'Experts write prompts', emoji: '✍️' },
-  { text: 'Test in seconds, not days', emoji: '⚡' },
+  { text: 'Test with sample data', emoji: '⚡' },
   { text: 'Integrate anywhere', emoji: '🔌' },
-  { text: 'Watch them shine', emoji: '✨' },
+  { text: 'Read the result', emoji: '✨' },
 ];
 
 type AnimatedLabelProps = {
@@ -183,6 +183,7 @@ export const HeroDemoStack = ({ className }: HeroDemoStackProps) => {
           return (
             <div
               key={window.id}
+              inert={!isActive}
               className="absolute w-[min(420px,85vw)] max-h-[365px] sm:max-h-[345px] lg:max-h-[325px] transition-all duration-500 ease-out"
               style={getPositionStyles(position)}
             >
@@ -204,22 +205,25 @@ export const HeroDemoStack = ({ className }: HeroDemoStackProps) => {
         />
 
         {/* Progress indicators */}
-        <div className="flex gap-2">
-          {windows.map((window) => (
+        <div className="flex">
+          {windows.map((window, index) => (
             <button
               type="button"
               key={window.id}
-              className={cn(
-                'h-1.5 rounded-full transition-all duration-300 ease-out',
-                windows.findIndex((w) => w.id === window.id) === activeIndex
-                  ? 'w-7 bg-gradient-to-r from-indigo-500 to-violet-500 shadow-md shadow-indigo-500/30'
-                  : 'w-2 bg-zinc-400/50 dark:bg-zinc-600/50 hover:bg-zinc-400 dark:hover:bg-zinc-500',
-              )}
-              onClick={() =>
-                setActiveIndex(windows.findIndex((w) => w.id === window.id))
-              }
+              className="group grid size-11 place-items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => setActiveIndex(index)}
               aria-label={`Go to ${window.id} demo`}
-            />
+              aria-pressed={index === activeIndex}
+            >
+              <span
+                className={cn(
+                  'block h-1.5 rounded-full motion-safe:transition-all duration-300',
+                  index === activeIndex
+                    ? 'w-7 bg-gradient-to-r from-indigo-500 to-violet-500 shadow-md shadow-indigo-500/30'
+                    : 'w-2 bg-zinc-400 dark:bg-zinc-500 group-hover:bg-zinc-500 dark:group-hover:bg-zinc-400',
+                )}
+              />
+            </button>
           ))}
         </div>
       </div>

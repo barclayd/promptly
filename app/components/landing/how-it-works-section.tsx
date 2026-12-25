@@ -14,26 +14,23 @@ const docsLink =
 const richDescriptions: Record<string, ReactNode> = {
   'Integrate once': (
     <>
-      Add our{' '}
+      Use the{' '}
       <a
-        href="https://docs.promptlycms.com"
+        href="https://docs.promptlycms.com/getting-started/quick-start/"
         target="_blank"
         rel="noopener noreferrer"
         className={docsLink}
       >
-        SDK
+        TypeScript SDK
       </a>{' '}
-      to your app. Type-safe prompts with full autocomplete.
+      or the REST API to fetch your published prompt by ID.
     </>
   ),
 };
 
 export const HowItWorksSection = () => {
   return (
-    <section
-      className="py-24 lg:py-32 bg-muted/30"
-      aria-labelledby="how-it-works-heading"
-    >
+    <section className="py-24 lg:py-32" aria-labelledby="how-it-works-heading">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <AnimatedWrapper className="text-center mb-16">
           <h2
@@ -43,8 +40,7 @@ export const HowItWorksSection = () => {
             How it works
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Get started in minutes, not months. Three steps to prompt management
-            bliss.
+            Publish a prompt, connect it to your app and test the next version.
           </p>
         </AnimatedWrapper>
 

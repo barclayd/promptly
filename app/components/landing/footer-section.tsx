@@ -1,43 +1,44 @@
-import { IconBrandGithub, IconBrandX } from '@tabler/icons-react';
+import { IconBrandGithub } from '@tabler/icons-react';
+import { MeasurementPreference } from '~/components/measurement-preference';
 import { Button } from '~/components/ui/button';
 
 const footerLinks = {
   product: [
-    { label: 'Features', href: '#features' },
-    { label: 'Pricing', href: '#pricing' },
+    { label: 'Features', href: '/#features' },
+    { label: 'Pricing', href: '/#pricing' },
     { label: 'Documentation', href: 'https://docs.promptlycms.com' },
     {
       label: 'Changelog',
       href: 'https://github.com/barclayd/promptly-package/blob/main/CHANGELOG.md',
     },
   ],
-  company: [
-    { label: 'About', href: '/about' },
-    { label: 'Blog', href: '/blog' },
-    { label: 'Careers', href: '/careers' },
+  resources: [
+    { label: 'Prompt CMS vs Git', href: '/guides/prompt-cms-vs-git' },
+    {
+      label: 'Move prompts out of code',
+      href: '/guides/move-prompts-out-of-code',
+    },
+    { label: 'MCP server', href: 'https://docs.promptlycms.com/mcp/overview/' },
     { label: 'Contact', href: '/contact' },
   ],
   legal: [
     { label: 'Privacy', href: '/privacy' },
-    { label: 'Terms', href: '/terms' },
+    { label: 'Service details', href: '/terms' },
     { label: 'Security', href: '/security' },
   ],
 };
 
 export const FooterSection = () => {
-  const currentYear = new Date().getFullYear();
-
   return (
     <footer className="border-t border-border/50 bg-card">
       {/* CTA Banner */}
       <div className="py-16 bg-gradient-to-b from-muted/50 to-transparent">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-2xl sm:text-3xl font-bold mb-4">
-            Ready to take control of your prompts?
+            Ready to publish your first prompt?
           </h2>
           <p className="text-muted-foreground mb-8 max-w-lg mx-auto">
-            Join hundreds of teams already shipping AI features faster with
-            Promptly.
+            Start with one prompt and try it with sample data.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button size="lg" asChild className="shadow-lg shadow-primary/25">
@@ -64,8 +65,7 @@ export const FooterSection = () => {
               </span>
             </a>
             <p className="text-sm text-muted-foreground max-w-xs mb-4">
-              The CMS for AI prompts. Manage, test, and deploy prompts without
-              touching code.
+              The prompt CMS for teams building with AI.
             </p>
             <div className="flex gap-2">
               <Button
@@ -81,21 +81,6 @@ export const FooterSection = () => {
                   aria-label="Visit our GitHub repository"
                 >
                   <IconBrandGithub className="size-4" aria-hidden="true" />
-                </a>
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                asChild
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <a
-                  href="https://x.com/promptly"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Follow us on X"
-                >
-                  <IconBrandX className="size-4" aria-hidden="true" />
                 </a>
               </Button>
             </div>
@@ -125,11 +110,11 @@ export const FooterSection = () => {
             </ul>
           </div>
 
-          {/* Company */}
+          {/* Resources */}
           <div>
-            <h3 className="font-semibold mb-4">Company</h3>
+            <h3 className="font-semibold mb-4">Resources</h3>
             <ul className="space-y-3">
-              {footerLinks.company.map((link) => (
+              {footerLinks.resources.map((link) => (
                 <li key={link.label}>
                   <a
                     href={link.href}
@@ -144,7 +129,7 @@ export const FooterSection = () => {
 
           {/* Legal */}
           <div>
-            <h3 className="font-semibold mb-4">Legal</h3>
+            <h3 className="font-semibold mb-4">Policies</h3>
             <ul className="space-y-3">
               {footerLinks.legal.map((link) => (
                 <li key={link.label}>
@@ -163,10 +148,18 @@ export const FooterSection = () => {
         {/* Bottom bar */}
         <div className="mt-12 pt-8 border-t border-border/50 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-sm text-muted-foreground">
-            &copy; {currentYear} Promptly. All rights reserved.
+            &copy; Promptly. All rights reserved.
           </p>
+          <MeasurementPreference />
           <p className="text-sm text-muted-foreground">
-            Made with care for teams shipping AI.
+            Built by{' '}
+            <a
+              href="https://danbarclay.dev/promptly"
+              className="underline underline-offset-4"
+            >
+              Dan Barclay
+            </a>
+            .
           </p>
         </div>
       </div>

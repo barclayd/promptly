@@ -1,5 +1,6 @@
 import { IconFileTypeTs, IconJson } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef } from 'react';
+import { welcomeExample } from '../welcome-example';
 import { CodeBlock } from './animations';
 import { DemoWindowFrame } from './demo-window-frame';
 
@@ -7,41 +8,6 @@ type DemoIdeWindowProps = {
   isActive: boolean;
   onAnimationComplete?: () => void;
 };
-
-const CODE = `import { createPromptlyClient } from '@promptlycms/prompts';
-import { generateText } from 'ai';
-
-const { getPrompt } = createPromptlyClient();
-
-// fetch your prompt at runtime - no prompts hardcoded in your codebase
-const { userMessage, systemMessage, temperature, model } = await getPrompt(
-  'upsellMessage',
-);
-
-const { text } = await generateText({
-  model,
-  messages: [
-    {
-      role: 'system',
-      content: systemMessage,
-    },
-    {
-      role: 'user',
-      content: userMessage({
-        username,
-        persuasionLevel: 1,
-        recentPurchases,
-      }),
-    },
-  ],
-  temperature,
-});
-
-await sendEmail({
-  to: user.email,
-  subject: 'Welcome to Acme!',
-  body: text
-});`;
 
 export const DemoIdeWindow = ({
   isActive,
@@ -114,9 +80,9 @@ export const DemoIdeWindow = ({
         {/* Code editor with line numbers */}
         {isActive && (
           <CodeBlock
-            code={CODE}
+            code={welcomeExample}
             delay={400}
-            charDelay={24}
+            charDelay={18}
             showLineNumbers
             onComplete={handleCodeComplete}
             onProgress={handleCodeProgress}

@@ -15,22 +15,23 @@ export const PricingCard = ({
   description,
   features,
   cta,
-  popular,
+  href,
+  trial,
   className,
 }: PricingCardProps) => {
   return (
     <div
       className={cn(
-        'relative flex flex-col p-8 rounded-2xl border transition-all duration-300',
-        popular
-          ? 'border-indigo-500/50 bg-gradient-to-b from-indigo-500/5 to-transparent shadow-xl shadow-indigo-500/10 dark:shadow-indigo-500/5 scale-105 z-10'
+        'relative h-full flex flex-col p-6 lg:p-8 rounded-2xl border transition-all duration-300',
+        trial
+          ? 'border-indigo-500/50 bg-gradient-to-b from-indigo-500/5 to-transparent shadow-xl shadow-indigo-500/10 dark:shadow-indigo-500/5 lg:scale-105 z-10'
           : 'border-border/50 bg-card hover:border-border hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/20',
         className,
       )}
     >
-      {popular && (
+      {trial && (
         <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-indigo-500 text-white border-0">
-          Most Popular
+          14-day trial
         </Badge>
       )}
 
@@ -50,13 +51,13 @@ export const PricingCard = ({
             <div
               className={cn(
                 'shrink-0 size-5 rounded-full flex items-center justify-center mt-0.5',
-                popular ? 'bg-indigo-500/10' : 'bg-emerald-500/10',
+                trial ? 'bg-indigo-500/10' : 'bg-emerald-500/10',
               )}
             >
               <IconCheck
                 className={cn(
                   'size-3',
-                  popular ? 'text-indigo-500' : 'text-emerald-500',
+                  trial ? 'text-indigo-500' : 'text-emerald-500',
                 )}
               />
             </div>
@@ -67,17 +68,11 @@ export const PricingCard = ({
 
       <Button
         size="lg"
-        variant={popular ? 'default' : 'outline'}
-        className={cn('w-full', popular && 'shadow-lg shadow-primary/25')}
+        variant={trial ? 'default' : 'outline'}
+        className={cn('w-full', trial && 'shadow-lg shadow-primary/25')}
         asChild
       >
-        <a
-          href={
-            name === 'Team' ? '/contact' : 'https://app.promptlycms.com/sign-up'
-          }
-        >
-          {cta}
-        </a>
+        <a href={href}>{cta}</a>
       </Button>
     </div>
   );
