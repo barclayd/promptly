@@ -3,6 +3,7 @@ import { data, redirect, useFetcher, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { SignUpForm } from '~/components/sign-up-form';
 import { cloudflareContext } from '~/context';
+import { recordWorkspaceEntry } from '~/lib/acquisition.server';
 import { getAuth } from '~/lib/auth.server';
 import {
   forwardAuthCookies,
@@ -21,7 +22,7 @@ export const meta = ({}: Route.MetaArgs) => [
   { title: 'Promptly' },
   {
     name: 'description',
-    content: 'Signup | The CMS for building AI at scale',
+    content: 'Signup | The prompt CMS for teams building with AI',
   },
 ];
 
@@ -96,6 +97,7 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
               )
               .bind(org.id, session.user.id)
               .run();
+            await recordWorkspaceEntry(request, db, session.user.id, org.id);
           }
         }
       }
