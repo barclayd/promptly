@@ -19,7 +19,7 @@ const beasties = new Beasties({
 });
 
 // Beasties cannot resolve the Inter family through the Tailwind font variable.
-// Match the preload in root.tsx to avoid a late font swap.
+// Keep Inter in the critical CSS even on the homepage, which skips the preload.
 const fontFace =
   '@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:optional;src:url("/fonts/inter-latin.woff2") format("woff2")}';
 
