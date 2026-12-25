@@ -1,4 +1,8 @@
-import { IconArrowRight, IconChevronRight } from '@tabler/icons-react';
+import {
+  IconArrowRight,
+  IconArrowUpRight,
+  IconChevronRight,
+} from '@tabler/icons-react';
 import { useLocation } from 'react-router';
 import { type Guide, guides } from '~/components/guides/articles';
 import { FooterSection } from '~/components/landing/footer-section';
@@ -9,6 +13,7 @@ import {
   guidePaths,
   marketingMeta,
   marketingOrigin,
+  sdkExampleUrl,
 } from '~/lib/marketing';
 import type { Route } from './+types/guides';
 
@@ -229,6 +234,15 @@ const Article = ({ guide }: { guide: Guide }) => (
             Try the example <IconArrowRight aria-hidden />
           </a>
         </Button>
+        {guide.showSdkExample && (
+          <a
+            href={sdkExampleUrl}
+            className="inline-flex items-center gap-1 py-2 text-sm font-medium text-indigo-700 underline-offset-4 hover:underline dark:text-indigo-300"
+          >
+            Run the SDK example{' '}
+            <IconArrowUpRight className="size-4" aria-hidden />
+          </a>
+        )}
         <span className="text-sm text-muted-foreground">No account needed</span>
       </div>
     </header>

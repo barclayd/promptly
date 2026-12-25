@@ -139,19 +139,28 @@ export const oldPrompt = [
           and inspect the prompt immediately before the model call.
         </p>
         <p>
-          On the server, use the same Promptly client and ID as the failing
-          request. Compare the version returned by this fresh call with the
-          version attached to the prompt your application actually used.
+          In the local SDK example, insert these calls immediately after{' '}
+          <code>published = draft</code> and run it again. The first call
+          reproduces an accidental version pin. The second removes it.
         </p>
         <pre>
-          <code>{`const latest = await client.getPrompt('delivery-reply')
-console.log({
-  id: latest.promptId,
-  version: latest.version,
-  asksForOrder: latest.systemMessage.includes('order number'),
-})`}</code>
+          <code>{`const pinned = await client.getPrompt('delivery-reply', {
+  version: '1.0.0',
+})
+console.log(pinned.version) // 1.0.0
+
+const latest = await client.getPrompt('delivery-reply')
+console.log(latest.version) // 1.1.0`}</code>
         </pre>
         <p>
+          The pinned prompt only asks for an apology. The latest one also asks
+          for the order number. Keep the pin if your service needs a reviewed
+          version and advance it after testing. To follow each publication, use
+          the second call or omit <code>?version=1.0.0</code> from the REST
+          request.
+        </p>
+        <p>
+          Repeat the comparison with your app’s actual client and prompt ID.
           Record the time, environment and version for each check. Keep API
           keys, customer messages and prompt bodies out of logs. If the fresh
           read fails, inspect the{' '}
@@ -209,10 +218,13 @@ console.log({
     body: (
       <>
         <p>
-          Check the application’s call for <code>{`{ version: '1.0.0' }`}</code>{' '}
-          or a URL ending in <code>?version=1.0.0</code>. That pin deliberately
-          keeps the old instructions. Advance it after review, or remove it if
-          the service should follow every publication.
+          Check whether the request reaches the SDK at all. If the prompt is a
+          string bundled into the application, publishing in Promptly cannot
+          replace it.{' '}
+          <a href="/guides/move-prompts-out-of-code">
+            Move the prompt out of code
+          </a>{' '}
+          and deploy the integration once.
         </p>
         <p>
           Next, trace when the service reads the prompt. A background worker

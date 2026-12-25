@@ -8,6 +8,7 @@ export type Guide = {
   title: string;
   description: string;
   answer: string;
+  showSdkExample?: boolean;
   sections: { id: string; title: string; body: ReactNode }[];
   screenshot: {
     after: string;
@@ -34,6 +35,7 @@ export const guides: Record<GuidePath, Guide> = {
       'Edit a live support assistant’s instructions, test the draft on two tickets and verify that the next app request picks up the new version.',
     answer:
       'If your app fetches the latest published prompt at runtime, you can change the wording without a deploy. Test a draft, publish it under the same prompt ID and check the version your app receives on its next fresh request.',
+    showSdkExample: true,
     sections: updatePrompts,
     screenshot: {
       after: 'test-the-reply',
@@ -53,6 +55,7 @@ export const guides: Record<GuidePath, Guide> = {
       'Move one hardcoded prompt into Promptly, fetch it with the TypeScript SDK and check a change before rolling it out.',
     answer:
       'Start with one hardcoded prompt. Publish its current wording in Promptly and replace the string on your server with a call to the TypeScript SDK. Check that the app sends the same messages before you change the wording.',
+    showSdkExample: true,
     sections: migrationGuide,
     screenshot: {
       after: 'baseline',
@@ -96,6 +99,7 @@ export const guides: Record<GuidePath, Guide> = {
       'Follow a prompt from 1.0.0 to a breaking change. Track what changed, test compatibility and trace a customer reply to its release.',
     answer:
       'Give each prompt a stable ID and each release a version number. Record the instructions, inputs, model settings and expected output together. Log the version your app actually used so you can investigate a reply later.',
+    showSdkExample: true,
     sections: versionControl,
     screenshot: {
       after: 'number-the-releases',
@@ -118,6 +122,7 @@ export const guides: Record<GuidePath, Guide> = {
       'Trace an unexpected reply to an unpublished draft, a version pin, a cache or a change in the final messages sent to the model.',
     answer:
       'Compare the latest published version with the one your app sends to the model. If they differ, check the prompt ID, version pin and caches. If they match, inspect the final instructions and conversation history.',
+    showSdkExample: true,
     sections: oldPrompt,
     screenshot: {
       after: 'check-the-publication',

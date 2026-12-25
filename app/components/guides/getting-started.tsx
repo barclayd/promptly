@@ -1,6 +1,6 @@
+import { sdkExampleUrl } from '~/lib/marketing';
+
 const docs = 'https://docs.promptlycms.com';
-const sample =
-  'https://github.com/barclayd/promptly-package/tree/main/docs/examples';
 
 export const migrationGuide = [
   {
@@ -95,11 +95,19 @@ const messages = [
     body: (
       <>
         <p>
-          The <a href={sample}>runnable SDK example</a> uses a local server and
-          fictional data. It shows which version the SDK reads at each step
-          without calling a model. The{' '}
-          <a href="/#example">interactive example</a> shows illustrative
-          replies.
+          The <a href={sdkExampleUrl}>runnable SDK example</a> uses a local
+          server and fictional data. It runs without an API key or a model call.
+        </p>
+        <p>
+          Watch the version for <code>delivery-reply</code>. The first read and
+          the read after saving a draft both return <code>1.0.0</code>. The
+          first read after publication returns <code>1.1.0</code>. The final
+          request explicitly asks for <code>1.0.0</code>, so it still gets the
+          original apology. If that surprises you,{' '}
+          <a href="/guides/app-using-old-prompt">
+            check which version your app requests
+          </a>
+          .
         </p>
         <p>
           Still choosing a workflow?{' '}
