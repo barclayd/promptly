@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
 import { Link, redirect } from 'react-router';
 import { cloudflareContext } from '~/context';
+import { recordWorkspaceEntry } from '~/lib/acquisition.server';
 import { getAuth } from '~/lib/auth.server';
 import { pendingInvitations } from '~/lib/invitations.server';
 import type { Route } from './+types/onboarding.setup-workspace';
@@ -38,7 +39,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   }
 
   // Create default organization
-  await auth.api.createOrganization({
+  const org = await auth.api.createOrganization({
     body: {
       name: `${session.user.name}'s Workspace`,
       slug: nanoid(10),
@@ -46,6 +47,13 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
     headers: request.headers,
   });
 
+  if (org?.id)
+    await recordWorkspaceEntry(
+      request,
+      context.get(cloudflareContext).env.promptly,
+      session.user.id,
+      org.id,
+    );
   return redirect('/dashboard');
 };
 

@@ -29,18 +29,14 @@ app/components/landing/
 │   └── animated-version-history.tsx # Version timeline animation
 ├── collaborative-editor-demo.tsx # Real-time collab demo (Solution section)
 ├── multi-language-ide-demo.tsx   # Language tabs IDE demo (Solution section)
-├── animated-wrapper.tsx      # Scroll-triggered fade-in
-├── social-proof-badge.tsx    # Avatar stack + rating
+├── animated-wrapper.tsx      # Optional entrance movement
 ├── feature-card.tsx          # Feature grid cards
 ├── navigation.tsx
-├── pain-points-section.tsx
+├── prompt-example.tsx        # Static before and after example
 ├── solution-section.tsx      # Tab-based: Editors/Developers/Business
 ├── showreel-section.tsx      # Autoplaying 60s reel, hosted on R2 (media.promptlycms.com)
 ├── features-grid-section.tsx
 ├── how-it-works-section.tsx  # 3-step workflow with visual demos
-├── audience-section.tsx
-├── cost-section.tsx
-├── social-proof-section.tsx
 ├── pricing-section.tsx
 ├── faq-section.tsx
 └── footer-section.tsx
@@ -49,10 +45,8 @@ app/components/landing/
 ## Hero Section Architecture
 
 The hero (`hero-section.tsx`) is a two-column layout:
-- **Left column**: Animated copy with staggered entrance (badge → heading → paragraph → social proof → CTAs)
-- **Right column**: `HeroDemoStack` - the rotating window carousel
-
-All left-column elements use `AnimatedWrapper` with increasing delays (0ms → 400ms) for cascading fade-in.
+- The left column contains the heading, supporting copy, signup link and example link. Keep these visible in the prerendered HTML.
+- The right column contains the rotating `HeroDemoStack` window carousel.
 
 ## Hero Demo Stack (Window Carousel)
 
@@ -188,13 +182,13 @@ Animated number counter with:
 - Uses `requestAnimationFrame` with ease-out-cubic easing
 
 ### AnimatedWrapper (`animated-wrapper.tsx`)
-Scroll-triggered fade-in wrapper:
+Optional entrance movement wrapper:
 ```tsx
-<AnimatedWrapper delay={100} direction="up">
+<AnimatedWrapper delay={100}>
   {content}
 </AnimatedWrapper>
 ```
-- Directions: `up` (default), `left`, `right`
+- Content stays visible without JavaScript and respects reduced motion
 - Uses `useInView` hook with IntersectionObserver
 - `triggerOnce: true` - only animates once
 

@@ -17,7 +17,7 @@ const COLLABORATORS: Collaborator[] = [
     id: 'sarah',
     name: 'Sarah',
     color: 'text-rose-600 dark:text-rose-400',
-    bgColor: 'bg-rose-500',
+    bgColor: 'bg-rose-700',
     borderColor: 'border-rose-500',
     avatar: 'S',
     cursorPosition: 0,
@@ -27,7 +27,7 @@ const COLLABORATORS: Collaborator[] = [
     id: 'alex',
     name: 'Alex',
     color: 'text-sky-600 dark:text-sky-400',
-    bgColor: 'bg-sky-500',
+    bgColor: 'bg-sky-700',
     borderColor: 'border-sky-500',
     avatar: 'A',
     cursorPosition: 0,
@@ -37,7 +37,7 @@ const COLLABORATORS: Collaborator[] = [
     id: 'jordan',
     name: 'Jordan',
     color: 'text-amber-600 dark:text-amber-400',
-    bgColor: 'bg-amber-500',
+    bgColor: 'bg-amber-700',
     borderColor: 'border-amber-500',
     avatar: 'J',
     cursorPosition: 0,
@@ -220,8 +220,8 @@ export const CollaborativeEditorDemo = ({
           {/* Name label */}
           <span
             className={cn(
-              'absolute -top-5 left-0 px-1.5 py-0.5 rounded text-[9px] font-medium text-white whitespace-nowrap',
-              'transform -translate-x-1/2 opacity-90',
+              'absolute -top-5 left-0 px-1.5 py-0.5 rounded text-[11px] font-medium text-white whitespace-nowrap',
+              'transform -translate-x-1/2',
               'transition-all duration-300 ease-out',
               cursor.bgColor,
             )}
@@ -294,7 +294,7 @@ export const CollaborativeEditorDemo = ({
             <div className="size-2.5 rounded-full bg-green-400 dark:bg-green-500" />
           </div>
           <div className="px-2 py-0.5 rounded text-xs text-muted-foreground font-medium">
-            welcome-email.prompt
+            support-reply.prompt
           </div>
         </div>
 

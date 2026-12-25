@@ -90,7 +90,9 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
         )
         .bind(organizationId),
       db
-        .prepare('SELECT key, value FROM user_state WHERE user_id = ?')
+        .prepare(
+          "SELECT key, value FROM user_state WHERE user_id = ? AND key != 'signup-source'",
+        )
         .bind(userId ?? ''),
     ];
 
@@ -263,6 +265,13 @@ export const links: Route.LinksFunction = () => [
     href: `${CDN}favicon.ico`,
     sizes: '32x32',
     media: '(prefers-color-scheme: dark)',
+  },
+  {
+    rel: 'icon',
+    href: `${CDN}promptly-light_64x64.webp`,
+    sizes: '64x64',
+    type: 'image/webp',
+    media: '(prefers-color-scheme: light)',
   },
   {
     rel: 'apple-touch-icon',

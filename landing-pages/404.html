@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Page not found (404) | Promptly</title>
+    <link rel="icon" href="/favicon.ico" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="https://images.keepfre.sh/app/icons/promptly/promptly-light_64x64.webp" type="image/webp" media="(prefers-color-scheme: light)">
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url("/fonts/inter-latin.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0;
+        display: grid;
+        min-height: 100svh;
+        place-items: center;
+        font: 1rem/1.6 Inter, system-ui, sans-serif;
+        background: light-dark(white, #09090b);
+        color: light-dark(#0f172a, #fafafa);
+      }
+      main { margin: 1.5rem; max-width: 29rem; }
+      header { display: flex; align-items: center; gap: .5rem; font-weight: 650; }
+      h1 { margin: 1.5rem 0 .5rem; font-size: clamp(2rem, 7vw, 3rem); line-height: 1.1; letter-spacing: -.04em; }
+      p { margin: 0 0 1.5rem; color: light-dark(#475569, #cbd5e1); }
+      nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+      a { padding: .75rem 1rem; font-size: .9375rem; font-weight: 550; color: inherit; text-underline-offset: .2em; }
+      a:first-child {
+        background: light-dark(#0f172a, #fafafa);
+        color: light-dark(white, #09090b);
+        border-radius: .5rem;
+        text-decoration: none;
+      }
+      a:focus-visible { outline: 3px solid #818cf8; outline-offset: 3px; }
+      a:hover { opacity: .8; }
+      @media (prefers-color-scheme: light) { img { filter: invert(1); } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><img src="/favicon.ico" alt="" width="28" height="28">Promptly</header>
+      <h1>Page not found</h1>
+      <p>We couldn’t find a page at this address. Check the link or go back to Promptly.</p>
+      <nav>
+        <a href="/">Back to Promptly</a>
+        <a href="https://docs.promptlycms.com/">Read the docs</a>
+      </nav>
+    </main>
+  </body>
+</html>

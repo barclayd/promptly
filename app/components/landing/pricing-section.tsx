@@ -18,11 +18,11 @@ export const PricingSection = () => {
             Simple, transparent pricing
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Start free, scale as you grow. No hidden fees, no surprises.
+            Choose a plan based on team size and monthly API calls.
           </p>
         </AnimatedWrapper>
 
-        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto items-start">
+        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
           {pricingTiers.map((tier, index) => (
             <AnimatedWrapper key={tier.name} delay={index * 100}>
               <PricingCard {...tier} />
@@ -32,7 +32,7 @@ export const PricingSection = () => {
 
         <AnimatedWrapper delay={400} className="text-center mt-12">
           <p className="text-sm text-muted-foreground">
-            All plans include a 14-day free trial. No credit card required.
+            New accounts start with a 14-day Pro trial. No credit card required.
           </p>
         </AnimatedWrapper>
       </div>

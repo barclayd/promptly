@@ -15,23 +15,10 @@ The application is split across two Cloudflare services:
 
 ## Quick Deploy (Both Services)
 
+Run the checks below and build the Worker and Pages export from the same commit. Cloudflare Workers Builds deploys the Worker when the pull request merges to main. Verify the production build, then upload the matching static export to Pages.
+
 ```bash
-# 1. Build the app
-bun run build
-
-# 2. Deploy the app to Workers
-wrangler deploy
-
-# 3. Pre-render landing page from local wrangler dev
-bunx wrangler dev  # in one terminal
-bun run prerender  # in another terminal
-
-# 4. Copy files to landing-pages directory
-cp build/client/index.html landing-pages/
-cp -r build/client/assets landing-pages/
-
-# 5. Deploy landing page to Cloudflare Pages
-bunx wrangler pages deploy landing-pages/ --project-name=promptly-landing-pages
+bunx wrangler pages deploy build/landing-pages --project-name=promptly-landing-pages --branch=main
 ```
 
 ## App Deployment (Workers)
@@ -41,10 +28,13 @@ bunx wrangler pages deploy landing-pages/ --project-name=promptly-landing-pages
 2. `bun run typecheck` - fix any type errors
 3. `bun run test:e2e` - ensure tests pass (dev server must be running)
 
-### Deploy Command
+### Manual Worker deployment
+
+Use this fallback only if the automatic deployment is unavailable.
+
 ```bash
-bun run deploy
-# Runs: bun run build && wrangler deploy
+bun run build
+bunx wrangler deploy --keep-vars
 ```
 
 ### Post-Deployment Verification
@@ -54,41 +44,28 @@ bun run deploy
 
 ## Landing Page Deployment (Pages)
 
-The landing page is pre-rendered from a local wrangler dev server and deployed as static HTML.
-
-**IMPORTANT: Always pre-render from local wrangler dev, never from production.** The production URL (`promptlycms.com`) serves the Pages static site, so fetching from it is circular. Cloudflare edge features (like Rocket Loader) can also mangle script tags in the response, breaking the pre-rendered HTML.
+The public route list in `app/lib/marketing.ts` drives the static export, sitemap and preview checks. Use the local production build as the source. The deployed website already contains processed HTML.
 
 ```bash
-# Build the app
+# Terminal 1
 bun run build
+bunx wrangler dev --port 8787
 
-# Start local server (in one terminal)
-bunx wrangler dev
-
-# Pre-render from localhost (in another terminal)
+# Terminal 2, once the Worker is ready
 bun run prerender
+bunx wrangler@4.131.1 pages dev "$PWD/build/landing-pages" --cwd "$(mktemp -d)" --port 8788 --inspector-port 9233
 
-# Copy to landing-pages directory
-cp build/client/index.html landing-pages/
-cp -r build/client/assets landing-pages/
-
-# Deploy to Cloudflare Pages
-bunx wrangler pages deploy landing-pages/ --project-name=promptly-landing-pages
+# Terminal 3, once the Pages preview is ready
+bun run scripts/check-landing.ts
 ```
 
 ### Landing Page Files
-```
-landing-pages/
-├── index.html      # Prerendered HTML (gitignored)
-├── assets/         # JS/CSS bundles (gitignored)
-├── _headers        # Cloudflare Pages caching config (tracked)
-└── favicon.ico     # Site favicon (gitignored)
-```
 
-### Caching Configuration
-The `_headers` file configures aggressive edge caching:
-- `s-maxage=3600` - CDN caches for 1 hour
-- `stale-while-revalidate=86400` - Serve stale content while revalidating for 24 hours
+The export recreates `build/landing-pages/` with HTML for each public URL, a top-level 404, sitemap, robots file, favicon, manifest, fonts and hashed assets. Only deploy this generated directory. The tracked `landing-pages/` directory supplies source files for the export.
+
+The homepage revalidates its ETag. Fingerprinted assets and fonts are cached for a year. Check `landing-pages/_headers` before changing these rules.
+
+The Worker handles the Cloudflare route `http://www.promptlycms.com/*`. Keep this route limited to that host and scheme. Confirm all three domain variants redirect directly to the HTTPS apex with the original path and query. See the search checklist in `docs/seo.md`.
 
 ## Database Migrations
 

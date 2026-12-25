@@ -1,6 +1,7 @@
 import { IconBrandPython, IconFileTypeTs } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '~/lib/utils';
+import { welcomeExample } from './welcome-example';
 
 type Language = 'typescript' | 'python';
 
@@ -8,53 +9,18 @@ type MultiLanguageIdeDemoProps = {
   isVisible?: boolean;
 };
 
-const TYPESCRIPT_CODE = `import { createPromptlyClient } from '@promptlycms/prompts';
-import { generateText } from 'ai';
+const PYTHON_CODE = `import os
+import requests
 
-const { getPrompt } = createPromptlyClient();
-
-// fetch your prompt at runtime - no prompts hardcoded in your codebase
-const { userMessage, systemMessage, temperature, model } = await getPrompt(
-  'upsellMessage',
-);
-
-const { text } = await generateText({
-  model,
-  messages: [
-    {
-      role: 'system',
-      content: systemMessage,
-    },
-    {
-      role: 'user',
-      content: userMessage({
-        username,
-        persuasionLevel: 1,
-        recentPurchases,
-      }),
-    },
-  ],
-  temperature,
-});
-
-await sendEmail({
-  to: user.email,
-  subject: 'Welcome to Acme!',
-  body: text
-});`;
-
-const PYTHON_CODE = `from promptly import Promptly
-
-client = Promptly(api_key)
-
-prompt = client.get(
-    "marketing/welcome-email",
-    company_name="Acme Inc",
-    user_name="Sarah",
-    plan_type="Pro"
+key = os.environ["PROMPTLY_API_KEY"]
+response = requests.get(
+    "https://api.promptlycms.com/prompts/welcome-email",
+    headers={"Authorization": f"Bearer {key}"},
+    timeout=10,
 )
-
-send_email(user.email, prompt.text)`;
+response.raise_for_status()
+prompt = response.json()
+print(prompt["version"])`;
 
 const PAUSE_DURATION = 4000;
 const CHAR_DELAY = 28;
@@ -195,7 +161,7 @@ export const MultiLanguageIdeDemo = ({
   const isTypingRef = useRef(false);
 
   const currentCode =
-    activeLanguage === 'typescript' ? TYPESCRIPT_CODE : PYTHON_CODE;
+    activeLanguage === 'typescript' ? welcomeExample : PYTHON_CODE;
   const tokens =
     activeLanguage === 'typescript'
       ? tokenizeTypeScript(currentCode)
@@ -227,7 +193,7 @@ export const MultiLanguageIdeDemo = ({
     let charIndex = 0;
 
     const getCode = (lang: Language) =>
-      lang === 'typescript' ? TYPESCRIPT_CODE : PYTHON_CODE;
+      lang === 'typescript' ? welcomeExample : PYTHON_CODE;
 
     const typeNextChar = () => {
       const code = getCode(currentLang);

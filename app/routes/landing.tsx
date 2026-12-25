@@ -1,63 +1,16 @@
-import { lazy, Suspense } from 'react';
+import { FAQSection } from '~/components/landing/faq-section';
+import { FeaturesGridSection } from '~/components/landing/features-grid-section';
 import { FooterSection } from '~/components/landing/footer-section';
 import { HeroSection } from '~/components/landing/hero-section';
+import { HowItWorksSection } from '~/components/landing/how-it-works-section';
 import { Navigation } from '~/components/landing/navigation';
+import { PricingSection } from '~/components/landing/pricing-section';
+import { PromptExample } from '~/components/landing/prompt-example';
+import { ShowreelSection } from '~/components/landing/showreel-section';
+import { SolutionSection } from '~/components/landing/solution-section';
 import { getAuth } from '~/lib/auth.server';
+import { marketingMeta } from '~/lib/marketing';
 import type { Route } from './+types/landing';
-
-const PainPointsSection = lazy(() =>
-  import('~/components/landing/pain-points-section').then((m) => ({
-    default: m.PainPointsSection,
-  })),
-);
-
-// Lazy-load below-fold sections — prerendered HTML is already in the page for SEO,
-// so the Suspense fallback is null (hydration picks up the existing DOM)
-const SolutionSection = lazy(() =>
-  import('~/components/landing/solution-section').then((m) => ({
-    default: m.SolutionSection,
-  })),
-);
-const ShowreelSection = lazy(() =>
-  import('~/components/landing/showreel-section').then((m) => ({
-    default: m.ShowreelSection,
-  })),
-);
-const FeaturesGridSection = lazy(() =>
-  import('~/components/landing/features-grid-section').then((m) => ({
-    default: m.FeaturesGridSection,
-  })),
-);
-const HowItWorksSection = lazy(() =>
-  import('~/components/landing/how-it-works-section').then((m) => ({
-    default: m.HowItWorksSection,
-  })),
-);
-const AudienceSection = lazy(() =>
-  import('~/components/landing/audience-section').then((m) => ({
-    default: m.AudienceSection,
-  })),
-);
-const CostSection = lazy(() =>
-  import('~/components/landing/cost-section').then((m) => ({
-    default: m.CostSection,
-  })),
-);
-const SocialProofSection = lazy(() =>
-  import('~/components/landing/social-proof-section').then((m) => ({
-    default: m.SocialProofSection,
-  })),
-);
-const PricingSection = lazy(() =>
-  import('~/components/landing/pricing-section').then((m) => ({
-    default: m.PricingSection,
-  })),
-);
-const FAQSection = lazy(() =>
-  import('~/components/landing/faq-section').then((m) => ({
-    default: m.FAQSection,
-  })),
-);
 
 export const loader = async ({ request, context }: Route.LoaderArgs) => {
   const auth = getAuth(context);
@@ -68,70 +21,55 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   };
 };
 
-// biome-ignore lint/correctness/noEmptyPattern: react router default
-export const meta = ({}: Route.MetaArgs) => [
-  { title: 'Promptly - The CMS for AI Prompts' },
-  {
-    name: 'description',
-    content:
-      'Manage, test, and deploy AI prompts without touching code. Empower your whole team to iterate on prompts while developers focus on building.',
-  },
-  // Canonical URL
-  { tagName: 'link', rel: 'canonical', href: 'https://promptlycms.com/' },
-  // Open Graph
-  { property: 'og:site_name', content: 'Promptly' },
-  { property: 'og:locale', content: 'en_GB' },
-  { property: 'og:type', content: 'website' },
-  { property: 'og:url', content: 'https://promptlycms.com/' },
+const description =
+  'Give writers, product managers and developers one place to edit, test and publish AI prompts. Connect your app with the TypeScript SDK or REST API.';
 
-  { property: 'og:title', content: 'Promptly - The CMS for AI Prompts' },
+export const meta = () => [
+  ...marketingMeta({
+    title: 'The Prompt CMS for Teams Building with AI | Promptly',
+    description,
+    path: '/',
+  }),
   {
-    property: 'og:description',
-    content:
-      'Manage, test, and deploy AI prompts without touching code. Empower your whole team to iterate on prompts while developers focus on building.',
-  },
-  {
-    property: 'og:image',
-    content: 'https://images.keepfre.sh/app/images/og-image.png',
-  },
-  { property: 'og:image:width', content: '1200' },
-  { property: 'og:image:height', content: '630' },
-  // Twitter Card
-  { name: 'twitter:card', content: 'summary_large_image' },
-  { name: 'twitter:title', content: 'Promptly - The CMS for AI Prompts' },
-  {
-    name: 'twitter:description',
-    content:
-      'Manage, test, and deploy AI prompts without touching code. Empower your whole team to iterate on prompts while developers focus on building.',
-  },
-  {
-    name: 'twitter:image',
-    content: 'https://images.keepfre.sh/app/images/og-image.png',
+    'script:ld+json': {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Organization',
+          '@id': 'https://promptlycms.com/#organization',
+          name: 'Promptly',
+          url: 'https://promptlycms.com/',
+          sameAs: ['https://github.com/barclayd/promptly'],
+        },
+        {
+          '@type': 'WebSite',
+          name: 'Promptly',
+          url: 'https://promptlycms.com/',
+          description,
+          publisher: { '@id': 'https://promptlycms.com/#organization' },
+        },
+      ],
+    },
   },
 ];
 
-export default function Landing({ loaderData }: Route.ComponentProps) {
-  const { isAuthenticated } = loaderData;
+const Landing = ({ loaderData }: Route.ComponentProps) => (
+  <div className="min-h-screen bg-background overflow-x-hidden">
+    <Navigation isAuthenticated={loaderData.isAuthenticated} />
+    {/* Keep the static export complete. A streaming Suspense boundary would
+        leave content in a hidden container until its reveal script runs. */}
+    <main>
+      <HeroSection />
+      <PromptExample />
+      <SolutionSection />
+      <ShowreelSection />
+      <FeaturesGridSection />
+      <HowItWorksSection />
+      <PricingSection />
+      <FAQSection />
+    </main>
+    <FooterSection />
+  </div>
+);
 
-  return (
-    <div className="min-h-screen bg-background overflow-x-hidden">
-      <Navigation isAuthenticated={isAuthenticated} />
-      <main>
-        <HeroSection />
-        <Suspense>
-          <PainPointsSection />
-          <SolutionSection />
-          <ShowreelSection />
-          <FeaturesGridSection />
-          <HowItWorksSection />
-          <AudienceSection />
-          <CostSection />
-          <SocialProofSection />
-          <PricingSection />
-          <FAQSection />
-        </Suspense>
-      </main>
-      <FooterSection />
-    </div>
-  );
-}
+export default Landing;

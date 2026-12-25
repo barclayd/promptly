@@ -1,39 +1,5 @@
 import { IconFileTypeTs } from '@tabler/icons-react';
-
-const TYPESCRIPT_CODE = `import { createPromptlyClient } from '@promptlycms/prompts';
-import { generateText } from 'ai';
-
-const { getPrompt } = createPromptlyClient();
-
-// fetch your prompt at runtime - no prompts hardcoded in your codebase
-const { userMessage, systemMessage, temperature, model } = await getPrompt(
-  'upsellMessage',
-);
-
-const { text } = await generateText({
-  model,
-  messages: [
-    {
-      role: 'system',
-      content: systemMessage,
-    },
-    {
-      role: 'user',
-      content: userMessage({
-        username,
-        persuasionLevel: 1,
-        recentPurchases,
-      }),
-    },
-  ],
-  temperature,
-});
-
-await sendEmail({
-  to: user.email,
-  subject: 'Welcome to Acme!',
-  body: text
-});`;
+import { welcomeExample } from '../welcome-example';
 
 type Token = {
   text: string;
@@ -95,8 +61,8 @@ const getTokenColor = (type: Token['type']): string => {
 };
 
 export const StaticIdeWindow = () => {
-  const tokens = tokenizeTypeScript(TYPESCRIPT_CODE);
-  const lines = TYPESCRIPT_CODE.split('\n');
+  const tokens = tokenizeTypeScript(welcomeExample);
+  const lines = welcomeExample.split('\n');
   const lineNumberWidth = String(lines.length).length;
 
   // Build line-by-line tokens for rendering with line numbers

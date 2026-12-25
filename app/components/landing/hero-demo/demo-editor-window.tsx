@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { welcomeSystem } from '../welcome-example';
 import { BlinkingCursor, VariableBadge } from './animations';
 import { DemoWindowFrame } from './demo-window-frame';
 
@@ -8,42 +9,42 @@ type DemoEditorWindowProps = {
 };
 
 const PROMPT_SEGMENTS = [
-  {
-    type: 'text' as const,
-    content: 'You are a friendly customer success assistant for ',
-  },
+  { type: 'text' as const, content: welcomeSystem },
+  { type: 'label' as const, label: 'USER', sublabel: 'prompt' },
+  { type: 'text' as const, content: 'Welcome ' },
+  { type: 'variable' as const, name: 'user_name', variant: 'user' as const },
+  { type: 'text' as const, content: ' to the ' },
+  { type: 'variable' as const, name: 'plan_type', variant: 'plan' as const },
+  { type: 'text' as const, content: ' plan at ' },
   {
     type: 'variable' as const,
     name: 'company_name',
     variant: 'company' as const,
   },
   { type: 'text' as const, content: '.' },
-  { type: 'label' as const, label: 'USER', sublabel: 'prompt' },
-  { type: 'text' as const, content: 'Write a warm welcome email for ' },
-  { type: 'variable' as const, name: 'user_name', variant: 'user' as const },
-  { type: 'text' as const, content: ' who just signed up for the ' },
-  { type: 'variable' as const, name: 'plan_type', variant: 'plan' as const },
-  { type: 'text' as const, content: ' plan.' },
 ];
+
+// Render the system prompt immediately, even without JavaScript. Only the
+// user message is typed when the carousel runs.
+const initialText = welcomeSystem.length;
 
 export const DemoEditorWindow = ({
   isActive,
   onAnimationComplete,
 }: DemoEditorWindowProps) => {
-  const [typedChars, setTypedChars] = useState(0);
+  const [typedChars, setTypedChars] = useState(initialText);
   const [visibleVariables, setVisibleVariables] = useState<Set<string>>(
     new Set(),
   );
   const [saved, setSaved] = useState(false);
-  const [variableCount, setVariableCount] = useState(0);
+  const variableCount = visibleVariables.size;
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasAnimated = useRef(false);
 
   const reset = useCallback(() => {
-    setTypedChars(0);
+    setTypedChars(initialText);
     setVisibleVariables(new Set());
     setSaved(false);
-    setVariableCount(0);
     hasAnimated.current = false;
   }, []);
 
@@ -57,8 +58,8 @@ export const DemoEditorWindow = ({
     if (hasAnimated.current) return;
     hasAnimated.current = true;
 
-    let charIndex = 0;
-    let currentSegmentIndex = 0;
+    let charIndex = initialText;
+    let currentSegmentIndex = 1;
     let currentSegmentCharIndex = 0;
 
     const typeNextChar = () => {
@@ -86,7 +87,6 @@ export const DemoEditorWindow = ({
       } else if (segment.type === 'variable') {
         // Show variable badge with animation
         setVisibleVariables((prev) => new Set([...prev, segment.name]));
-        setVariableCount((prev) => prev + 1);
         currentSegmentIndex++;
         currentSegmentCharIndex = 0;
         timeoutRef.current = setTimeout(typeNextChar, 530); // slowed from 400

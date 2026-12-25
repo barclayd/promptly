@@ -10,25 +10,18 @@ const docsLink =
 const richDescriptions: Record<string, ReactNode> = {
   'Developer SDK': (
     <>
-      Easy to integrate{' '}
+      Fetch prompts by ID with the{' '}
       <a
-        href="https://docs.promptlycms.com/api/overview/"
-        target="_blank"
-        rel="noopener noreferrer"
+        href="https://docs.promptlycms.com/guides/fetching-prompts/"
         className={docsLink}
       >
-        API
-      </a>
-      .{' '}
-      <a
-        href="https://docs.promptlycms.com"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={docsLink}
-      >
-        TypeScript client
+        TypeScript SDK
       </a>{' '}
-      with Zod schemas. Full autocomplete, zero guesswork.
+      or use the{' '}
+      <a href="https://docs.promptlycms.com/api/overview/" className={docsLink}>
+        REST API
+      </a>{' '}
+      from any language.
     </>
   ),
 };
@@ -45,11 +38,11 @@ export const FeaturesGridSection = () => {
             Everything you need
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            A complete platform for managing AI prompts at scale, from creation
-            to deployment.
+            Manage prompt versions, model settings and test inputs in one
+            workspace.
           </p>
           <a
-            href="https://docs.promptlycms.com"
+            href="https://docs.promptlycms.com/getting-started/quick-start/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline mt-3"

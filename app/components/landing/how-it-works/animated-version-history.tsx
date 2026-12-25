@@ -3,9 +3,9 @@ import { useInView } from '~/hooks/use-in-view';
 import { cn } from '~/lib/utils';
 
 const VERSIONS = [
-  { version: 'v1', time: '2 days ago', isLatest: false },
-  { version: 'v2', time: 'Yesterday', isLatest: false },
-  { version: 'v3', time: 'Just now', isLatest: true },
+  { version: 'v1.0.0', time: '2 days ago', isLatest: false },
+  { version: 'v1.1.0', time: 'Yesterday', isLatest: false },
+  { version: 'v1.2.0', time: 'Just now', isLatest: true },
 ];
 
 const VERSION_DELAY = 300; // ms between each version appearing
@@ -82,7 +82,6 @@ export const AnimatedVersionHistory = () => {
                   isLatestVisible
                     ? 'bg-emerald-500/10 border border-emerald-500/20'
                     : 'bg-muted/50',
-                  !isVisible && 'opacity-0',
                   isVisible && 'animate-version-slide-in',
                 )}
                 style={{
