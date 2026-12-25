@@ -986,10 +986,9 @@ The application is split across two Cloudflare services:
 
 ## Quick Deploy (Both Services)
 
-Run the checks below and build the Worker and Pages export from the same commit. After the local preview passes, publish both outputs.
+Run the checks below and build the Worker and Pages export from the same commit. Cloudflare Workers Builds deploys the Worker when the pull request merges to main. Verify the production build, then upload the matching static export to Pages.
 
 ```bash
-bunx wrangler deploy --keep-vars
 bunx wrangler pages deploy build/landing-pages --project-name=promptly-landing-pages --branch=main
 ```
 
@@ -1000,7 +999,10 @@ bunx wrangler pages deploy build/landing-pages --project-name=promptly-landing-p
 2. `bun run typecheck` - fix any type errors
 3. `bun run test:e2e` - ensure tests pass (dev server must be running)
 
-### Deploy Command
+### Manual Worker deployment
+
+Use this fallback only if the automatic deployment is unavailable.
+
 ```bash
 bun run build
 bunx wrangler deploy --keep-vars
