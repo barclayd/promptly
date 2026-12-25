@@ -1,11 +1,24 @@
+export const guidePaths = [
+  '/guides/update-prompts-without-redeploying',
+  '/guides/move-prompts-out-of-code',
+  '/guides/non-developers-edit-prompts',
+  '/guides/version-control-ai-prompts',
+  '/guides/app-using-old-prompt',
+  '/guides/roll-back-production-prompt',
+  '/guides/claude-code-mcp-prompts',
+  '/guides/prompt-cms-vs-git',
+] as const;
+
+export type GuidePath = (typeof guidePaths)[number];
+
 export const marketingPaths = [
   '/',
   '/contact',
   '/security',
   '/privacy',
   '/terms',
-  '/guides/move-prompts-out-of-code',
-  '/guides/prompt-cms-vs-git',
+  '/guides',
+  ...guidePaths,
 ] as const;
 
 export type MarketingPath = (typeof marketingPaths)[number];
@@ -19,13 +32,14 @@ export const marketingMeta = ({
   title,
   description,
   path,
+  image = 'https://images.keepfre.sh/app/images/og-image.png',
 }: {
   title: string;
   description: string;
   path: MarketingPath;
+  image?: string;
 }) => {
   const url = marketingOrigin + path;
-  const image = 'https://images.keepfre.sh/app/images/og-image.png';
   return [
     { title },
     { name: 'description', content: description },

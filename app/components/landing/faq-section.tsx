@@ -35,8 +35,15 @@ const faqs = [
   },
   {
     question: 'Do I need coding experience to use Promptly?',
-    answer:
-      'A developer connects your app. After that, you can edit prompts in plain text, fill in sample variables and test your changes in the editor.',
+    answer: (
+      <>
+        A developer connects your app. After that, you can{' '}
+        <a className={linkClass} href="/guides/non-developers-edit-prompts">
+          edit prompts in plain text
+        </a>
+        , fill in sample variables and test your changes in the editor.
+      </>
+    ),
   },
   {
     question: 'How does my app fetch a published prompt?',

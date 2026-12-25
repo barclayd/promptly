@@ -40,20 +40,26 @@ export const PromptExample = () => (
         <p className="leading-relaxed text-muted-foreground">
           Take a late delivery. The support team wants the assistant to ask for
           an order number as well as apologise. A writer or an{' '}
-          <a
-            className={linkClass}
-            href="https://docs.promptlycms.com/mcp/overview/"
-          >
-            AI agent connected over MCP
+          <a className={linkClass} href="/guides/claude-code-mcp-prompts">
+            AI agent like Claude Code connected over MCP
           </a>{' '}
           can edit the shared draft. The team can preview it and test both
           versions against the same ticket before publishing.
         </p>
         <p className="leading-relaxed text-muted-foreground">
-          Your app keeps fetching the published version by ID. After you
-          publish, the next uncached request for the latest version picks up the
-          change. To undo it, restore the previous text as a draft and publish
-          again.
+          Your app keeps fetching the published version by ID. You can{' '}
+          <a
+            className={linkClass}
+            href="/guides/update-prompts-without-redeploying"
+          >
+            update the prompt without redeploying
+          </a>
+          . The next uncached request for the latest version picks up the
+          change. To{' '}
+          <a className={linkClass} href="/guides/roll-back-production-prompt">
+            roll back
+          </a>
+          , restore the previous text as a draft and publish again.
         </p>
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           <a

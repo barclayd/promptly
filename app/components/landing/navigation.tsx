@@ -34,6 +34,11 @@ const navLinks = [
     description: 'See Promptly in 60 seconds',
   },
   {
+    label: 'Guides',
+    href: '/guides',
+    description: 'Edit, test and release prompts with your team',
+  },
+  {
     label: 'Docs',
     href: 'https://docs.promptlycms.com',
     description: 'API and SDK documentation',
