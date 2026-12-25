@@ -1,4 +1,5 @@
 import { IconGitBranch, IconMessage } from '@tabler/icons-react';
+import { sdkExampleUrl } from '~/lib/marketing';
 import { AnimatedWrapper } from './animated-wrapper';
 
 const linkClass =
@@ -62,10 +63,7 @@ export const PromptExample = () => (
           , restore the previous text as a draft and publish again.
         </p>
         <div className="flex flex-wrap gap-x-6 gap-y-3">
-          <a
-            className={linkClass}
-            href="https://github.com/barclayd/promptly-package/tree/main/docs/examples"
-          >
+          <a className={linkClass} href={sdkExampleUrl}>
             Run the SDK example
           </a>
           <a className={linkClass} href="/guides/move-prompts-out-of-code">

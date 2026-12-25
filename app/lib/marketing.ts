@@ -27,6 +27,8 @@ export const isMarketingPath = (path: string): path is MarketingPath =>
   marketingPaths.some((item) => item === path);
 
 export const marketingOrigin = 'https://promptlycms.com';
+export const sdkExampleUrl =
+  'https://github.com/barclayd/promptly-package/tree/main/docs/examples';
 
 export const marketingMeta = ({
   title,

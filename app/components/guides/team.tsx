@@ -1,3 +1,5 @@
+import { sdkExampleUrl } from '~/lib/marketing';
+
 export const versionControl = [
   {
     id: 'record-the-baseline',
@@ -111,11 +113,9 @@ console.log(previous.version, previous.systemMessage.includes('order number'))`}
         <p>
           You can now compare the original instructions with the current
           version. Run the{' '}
-          <a href="https://github.com/barclayd/promptly-package/tree/main/docs/examples">
-            local Delivery reply example
-          </a>{' '}
-          to see which wording a pinned and an unpinned request each receive
-          after publication.
+          <a href={sdkExampleUrl}>local Delivery reply example</a> to see which
+          wording a pinned and an unpinned request each receive after
+          publication.
         </p>
       </>
     ),

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { guidePaths } from '../../app/lib/marketing';
+import { guidePaths, sdkExampleUrl } from '../../app/lib/marketing';
 
 test.use({ javaScriptEnabled: false });
 
@@ -19,6 +19,9 @@ test('readers can find a guide and compare replies without signing in', async ({
   await main
     .getByRole('link', { name: /update AI prompts without redeploying/i })
     .click();
+  await expect(
+    main.locator('header').getByRole('link', { name: 'Run the SDK example' }),
+  ).toHaveAttribute('href', sdkExampleUrl);
   await main.getByRole('link', { name: 'Try the example' }).click();
   await expect(page).toHaveURL(/\/#example$/);
   await page
