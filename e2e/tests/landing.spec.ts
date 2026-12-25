@@ -196,3 +196,51 @@ for (const path of ['/sign-up', '/login']) {
     }
   });
 }
+
+test('the carousel stops offscreen and resumes the remaining slide time', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.goto('/');
+  const hero = page.getByRole('region', { name: 'Product demo carousel' });
+  const paused = page.locator('[data-demo-paused]').filter({ has: hero });
+  const editor = hero.getByRole('button', { name: 'Go to editor demo' });
+  const testing = hero.getByRole('button', { name: 'Go to testing demo' });
+  await expect(page.locator('#features [data-demo-paused]')).toHaveCount(1);
+  await expect(paused).toHaveCount(0);
+  await page.clock.runFor(1500);
+  await page
+    .locator('#faq')
+    .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+  await expect(paused).toHaveCount(1);
+  const text = await hero.textContent();
+  await page.clock.runFor(12000);
+  await expect(editor).toHaveAttribute('aria-pressed', 'true');
+  expect(await hero.textContent()).toBe(text);
+  expect(
+    await hero.evaluate((node) =>
+      node
+        .getAnimations({ subtree: true })
+        .some((animation) => animation.playState === 'running'),
+    ),
+  ).toBe(false);
+
+  await hero.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+  await expect(paused).toHaveCount(0);
+  // The first slide lasts 10.5 seconds, with 9 seconds remaining.
+  await page.clock.runFor(8500);
+  await expect(editor).toHaveAttribute('aria-pressed', 'true');
+  await page.clock.runFor(1000);
+  await expect(testing).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('sign-in validation still displays a notification', async ({ page }) => {
+  await page.goto('/login');
+  await page.locator('#email').fill('test@example');
+  await page.locator('#password').fill('example');
+  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await expect(page.locator('[data-sonner-toast]')).toContainText(
+    'Please fix the errors below',
+  );
+});

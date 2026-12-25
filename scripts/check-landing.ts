@@ -105,6 +105,10 @@ try {
     }
 
     if (path === '/') {
+      const reel = staticPage.locator('#demo video');
+      await expect(reel).toHaveAttribute('loading', 'lazy');
+      await expect(reel).toHaveAttribute('preload', 'none');
+      await expect(reel).toHaveAttribute('poster', /\S/);
       for (const id of ['features', 'pricing', 'example', 'faq']) {
         await expect(staticPage.locator(`#${id}`)).toBeVisible();
       }
@@ -162,6 +166,7 @@ try {
     // Trigger the menu to verify that the exported scripts actually hydrate.
     await mobile.goto(path);
     await expect(mobile).toHaveTitle(title);
+    await expect(mobile.locator('[data-sonner-toaster]')).toHaveCount(0);
     if (path === '/') {
       for (const page of [staticPage, mobile]) {
         const example = page.locator('#example');
