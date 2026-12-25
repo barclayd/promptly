@@ -7,7 +7,11 @@
  */
 import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
-import { marketingOrigin, marketingPaths } from '../app/lib/marketing';
+import {
+  guidePaths,
+  marketingOrigin,
+  marketingPaths,
+} from '../app/lib/marketing';
 
 const preview = 'http://localhost:8788';
 const get = async (path: string, status = 200) => {
@@ -112,6 +116,49 @@ try {
       );
     }
 
+    if (path.startsWith('/guides')) {
+      const graph = JSON.parse(
+        await staticPage
+          .locator('script[type="application/ld+json"]')
+          .innerText(),
+      )['@graph'];
+      const [page, crumbs] = graph;
+      assert.equal(page.url, marketingOrigin + path);
+      assert.equal(crumbs['@type'], 'BreadcrumbList');
+      assert.equal(crumbs.itemListElement.at(-1).item, page.url);
+      if (path === '/guides') {
+        assert.equal(page['@type'], 'CollectionPage');
+        assert.equal(page.mainEntity.itemListElement.length, guidePaths.length);
+        for (const href of guidePaths) {
+          await expect(
+            staticPage.locator(`main a[href="${href}"]`),
+          ).toBeVisible();
+        }
+      } else {
+        const article = staticPage.locator('article');
+        assert.equal(page['@type'], 'Article');
+        assert.equal(page.headline, await article.locator('h1').innerText());
+        await expect(article.locator('time')).toHaveAttribute(
+          'datetime',
+          page.datePublished,
+        );
+        await expect(
+          article.locator('header a[href="/#example"]'),
+        ).toBeVisible();
+        assert((await article.locator('section a:has(h3)').count()) >= 2);
+        const screenshot = article.locator('figure img');
+        await expect(screenshot).toHaveAttribute('alt', /\S/);
+        const src = await screenshot.getAttribute('src');
+        assert(src);
+        assert.equal(page.image, marketingOrigin + src);
+        assert.match(
+          (await get(src)).headers.get('content-type') ?? '',
+          /^image\/webp/,
+        );
+        targets.add(src);
+      }
+    }
+
     // Trigger the menu to verify that the exported scripts actually hydrate.
     await mobile.goto(path);
     await expect(mobile).toHaveTitle(title);
@@ -128,6 +175,25 @@ try {
         ).toBeInViewport();
         await expect(after).toBeInViewport();
       }
+    }
+    if (path.startsWith('/guides/')) {
+      const screenshot = mobile.locator('figure img');
+      await screenshot.scrollIntoViewIfNeeded();
+      await screenshot.evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        if (
+          img.naturalWidth !== Number(img.getAttribute('width')) ||
+          img.naturalHeight !== Number(img.getAttribute('height'))
+        ) {
+          throw new Error(`Incorrect screenshot dimensions for ${img.src}`);
+        }
+      });
+      assert(
+        await mobile.evaluate(
+          () => document.body.scrollWidth <= window.innerWidth,
+        ),
+        path,
+      );
     }
     await mobile.getByRole('button', { name: 'Open menu' }).click();
     await expect(

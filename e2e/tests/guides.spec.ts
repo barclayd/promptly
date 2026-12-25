@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { guidePaths } from '../../app/lib/marketing';
+
+test.use({ javaScriptEnabled: false });
+
+test('readers can find a guide and compare replies without signing in', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Guides' })
+    .click();
+  await expect(page).toHaveURL(/\/guides$/);
+  const main = page.getByRole('main');
+  for (const href of guidePaths) {
+    await expect(main.locator(`a[href="${href}"]`)).toBeVisible();
+  }
+  await main
+    .getByRole('link', { name: /update AI prompts without redeploying/i })
+    .click();
+  await main.getByRole('link', { name: 'Try the example' }).click();
+  await expect(page).toHaveURL(/\/#example$/);
+  await page
+    .locator('#example label')
+    .filter({ hasText: 'After publishing' })
+    .click();
+  await expect(page.getByText('Sample reply · v1.1.0')).toBeVisible();
+});
+
+test('mobile readers can jump to a step and follow the next guide', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/guides/app-using-old-prompt');
+  await page.locator('article summary').click();
+  await page
+    .getByRole('link', { name: 'The fresh read still returns the old version' })
+    .click();
+  await expect(page.locator('#check-the-publication')).toBeInViewport();
+  await page.getByRole('link', { name: 'test and publish the change' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'How to update AI prompts without redeploying your app',
+  );
+});

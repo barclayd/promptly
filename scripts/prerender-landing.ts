@@ -46,7 +46,7 @@ const optimise = async (html: string) => {
     .replace(
       /<link rel="modulepreload" href="\/assets\/([^"]+)"[^>]*>/g,
       (tag, name) =>
-        /^(entry\.client|jsx-runtime|root-|landing-|marketing-|chunk-)/.test(
+        /^(entry\.client|jsx-runtime|root-|landing-|marketing-|guides-|chunk-)/.test(
           name,
         )
           ? tag
@@ -90,7 +90,7 @@ const render = async (path: string) => {
 
 // Do not publish old HTML, stale asset hashes or any local Wrangler state.
 await rm(output, { recursive: true, force: true });
-for (const name of ['assets', 'fonts', 'site.webmanifest']) {
+for (const name of ['assets', 'fonts', 'guides', 'site.webmanifest']) {
   await cp(`build/client/${name}`, `${output}/${name}`, { recursive: true });
 }
 for (const name of ['_headers', 'favicon.ico', '404.html']) {

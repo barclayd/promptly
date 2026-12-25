@@ -12,9 +12,15 @@ export default [
   ...marketingPaths
     .filter((path) => path !== '/')
     .map((path) =>
-      route(path.slice(1), './routes/marketing.tsx', {
-        id: `marketing${path}`,
-      }),
+      route(
+        path.slice(1),
+        path.startsWith('/guides')
+          ? './routes/guides.tsx'
+          : './routes/marketing.tsx',
+        {
+          id: `marketing${path}`,
+        },
+      ),
     ),
 
   // API routes

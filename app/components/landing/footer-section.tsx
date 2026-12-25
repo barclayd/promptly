@@ -13,6 +13,7 @@ const footerLinks = {
     },
   ],
   resources: [
+    { label: 'All guides', href: '/guides' },
     { label: 'Prompt CMS vs Git', href: '/guides/prompt-cms-vs-git' },
     {
       label: 'Move prompts out of code',
