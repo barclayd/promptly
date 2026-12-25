@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDemoClock } from '../demo-clock';
 import { welcomeSystem } from '../welcome-example';
 import { BlinkingCursor, VariableBadge } from './animations';
 import { DemoWindowFrame } from './demo-window-frame';
@@ -32,31 +33,26 @@ export const DemoEditorWindow = ({
   isActive,
   onAnimationComplete,
 }: DemoEditorWindowProps) => {
+  const clock = useDemoClock();
   const [typedChars, setTypedChars] = useState(initialText);
   const [visibleVariables, setVisibleVariables] = useState<Set<string>>(
     new Set(),
   );
   const [saved, setSaved] = useState(false);
   const variableCount = visibleVariables.size;
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hasAnimated = useRef(false);
+  const cancelTimer = useRef<(() => void) | null>(null);
 
   const reset = useCallback(() => {
     setTypedChars(initialText);
     setVisibleVariables(new Set());
     setSaved(false);
-    hasAnimated.current = false;
   }, []);
 
   useEffect(() => {
     if (!isActive) {
       // Reset when window becomes inactive
-      const resetTimer = setTimeout(reset, 600);
-      return () => clearTimeout(resetTimer);
+      return clock.after(reset, 600);
     }
-
-    if (hasAnimated.current) return;
-    hasAnimated.current = true;
 
     let charIndex = initialText;
     let currentSegmentIndex = 1;
@@ -66,7 +62,7 @@ export const DemoEditorWindow = ({
       const segment = PROMPT_SEGMENTS[currentSegmentIndex];
       if (!segment) {
         // Done typing, show saved
-        timeoutRef.current = setTimeout(() => {
+        cancelTimer.current = clock.after(() => {
           setSaved(true);
           onAnimationComplete?.();
         }, 670); // slowed from 500
@@ -78,7 +74,7 @@ export const DemoEditorWindow = ({
           charIndex++;
           currentSegmentCharIndex++;
           setTypedChars(charIndex);
-          timeoutRef.current = setTimeout(typeNextChar, 40); // slowed from 30
+          cancelTimer.current = clock.after(typeNextChar, 40); // slowed from 30
         } else {
           currentSegmentIndex++;
           currentSegmentCharIndex = 0;
@@ -89,24 +85,22 @@ export const DemoEditorWindow = ({
         setVisibleVariables((prev) => new Set([...prev, segment.name]));
         currentSegmentIndex++;
         currentSegmentCharIndex = 0;
-        timeoutRef.current = setTimeout(typeNextChar, 530); // slowed from 400
+        cancelTimer.current = clock.after(typeNextChar, 530); // slowed from 400
       } else if (segment.type === 'label') {
         // Show label with a brief pause
         currentSegmentIndex++;
         currentSegmentCharIndex = 0;
-        timeoutRef.current = setTimeout(typeNextChar, 400);
+        cancelTimer.current = clock.after(typeNextChar, 400);
       }
     };
 
     // Start typing after a short delay
-    timeoutRef.current = setTimeout(typeNextChar, 400); // slowed from 300
+    cancelTimer.current = clock.after(typeNextChar, 400); // slowed from 300
 
     return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+      cancelTimer.current?.();
     };
-  }, [isActive, onAnimationComplete, reset]);
+  }, [clock, isActive, onAnimationComplete, reset]);
 
   // Build displayed content
   const renderContent = () => {

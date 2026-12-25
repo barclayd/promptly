@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ShineText } from '~/components/ui/shine-text';
+import { useDemoClock } from '../demo-clock';
 import { BlinkingCursor, ConfettiBurst, NumberTicker } from './animations';
 
 type DemoOutputWindowProps = {
@@ -30,12 +31,12 @@ export const DemoOutputWindow = ({
   isActive,
   onAnimationComplete,
 }: DemoOutputWindowProps) => {
+  const clock = useDemoClock();
   const [displayedWords, setDisplayedWords] = useState(0);
   const [cost, setCost] = useState(0);
   const [showConfetti, setShowConfetti] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hasAnimated = useRef(false);
+  const cancelTimer = useRef<(() => void) | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const reset = useCallback(() => {
@@ -43,17 +44,12 @@ export const DemoOutputWindow = ({
     setCost(0);
     setShowConfetti(false);
     setIsComplete(false);
-    hasAnimated.current = false;
   }, []);
 
   useEffect(() => {
     if (!isActive) {
-      const resetTimer = setTimeout(reset, 600);
-      return () => clearTimeout(resetTimer);
+      return clock.after(reset, 600);
     }
-
-    if (hasAnimated.current) return;
-    hasAnimated.current = true;
 
     let wordIndex = 0;
 
@@ -63,15 +59,15 @@ export const DemoOutputWindow = ({
         setDisplayedWords(wordIndex);
         // Increment cost proportionally
         setCost((FINAL_COST * wordIndex) / WORDS.length);
-        timeoutRef.current = setTimeout(streamNextWord, 67);
+        cancelTimer.current = clock.after(streamNextWord, 67);
       } else {
         // Animation complete
-        timeoutRef.current = setTimeout(() => {
+        cancelTimer.current = clock.after(() => {
           setCost(FINAL_COST);
           setShowConfetti(true);
           setIsComplete(true);
 
-          timeoutRef.current = setTimeout(() => {
+          cancelTimer.current = clock.after(() => {
             setShowConfetti(false);
             onAnimationComplete?.();
           }, 1600);
@@ -80,14 +76,12 @@ export const DemoOutputWindow = ({
     };
 
     // Start streaming after a short delay
-    timeoutRef.current = setTimeout(streamNextWord, 400);
+    cancelTimer.current = clock.after(streamNextWord, 400);
 
     return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+      cancelTimer.current?.();
     };
-  }, [isActive, onAnimationComplete, reset]);
+  }, [clock, isActive, onAnimationComplete, reset]);
 
   const displayedText = WORDS.slice(0, displayedWords).join('');
 

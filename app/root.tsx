@@ -13,7 +13,6 @@ import {
   ThemeProvider,
   useTheme,
 } from 'remix-themes';
-import { Toaster } from '~/components/ui/sonner';
 import { cloudflareContext, orgContext, sessionContext } from '~/context';
 import { parseCookie } from '~/lib/cookies';
 import { authMiddleware } from '~/middleware/auth';
@@ -303,7 +302,6 @@ const AppWithTheme = ({ children }: { children: React.ReactNode }) => {
       </head>
       <body>
         {children}
-        <Toaster />
         <ScrollRestoration />
         <Scripts />
       </body>

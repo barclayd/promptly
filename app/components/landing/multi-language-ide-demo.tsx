@@ -1,6 +1,7 @@
 import { IconBrandPython, IconFileTypeTs } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '~/lib/utils';
+import { useDemoClock } from './demo-clock';
 import { welcomeExample } from './welcome-example';
 
 type Language = 'typescript' | 'python';
@@ -150,12 +151,13 @@ const getTokenColor = (type: Token['type'], language: Language): string => {
 export const MultiLanguageIdeDemo = ({
   isVisible = true,
 }: MultiLanguageIdeDemoProps) => {
+  const clock = useDemoClock();
   const [activeLanguage, setActiveLanguage] = useState<Language>('typescript');
   const [displayedChars, setDisplayedChars] = useState(0);
   const [isTypingComplete, setIsTypingComplete] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelTimer = useRef<(() => void) | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hasStarted = useRef(false);
   const isTypingRef = useRef(false);
@@ -208,17 +210,17 @@ export const MultiLanguageIdeDemo = ({
             scrollContainerRef.current.scrollHeight;
         }
 
-        timeoutRef.current = setTimeout(typeNextChar, CHAR_DELAY);
+        cancelTimer.current = clock.after(typeNextChar, CHAR_DELAY);
       } else {
         // Typing complete for this language
         setIsTypingComplete(true);
 
         // Pause then switch to other language
-        timeoutRef.current = setTimeout(() => {
+        cancelTimer.current = clock.after(() => {
           setIsTransitioning(true);
 
           // Fade out, then switch language
-          timeoutRef.current = setTimeout(() => {
+          cancelTimer.current = clock.after(() => {
             // Switch language
             currentLang =
               currentLang === 'typescript' ? 'python' : 'typescript';
@@ -234,7 +236,7 @@ export const MultiLanguageIdeDemo = ({
             }
 
             // Start typing the next language
-            timeoutRef.current = setTimeout(typeNextChar, 400);
+            cancelTimer.current = clock.after(typeNextChar, 400);
           }, 300);
         }, PAUSE_DURATION);
       }
@@ -246,8 +248,8 @@ export const MultiLanguageIdeDemo = ({
     }
 
     // Initial delay before typing starts
-    timeoutRef.current = setTimeout(typeNextChar, 400);
-  }, []);
+    cancelTimer.current = clock.after(typeNextChar, 400);
+  }, [clock]);
 
   // Initialize animation when component becomes visible
   useEffect(() => {
@@ -255,9 +257,9 @@ export const MultiLanguageIdeDemo = ({
       // Reset everything when not visible
       hasStarted.current = false;
       isTypingRef.current = false;
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
+      if (cancelTimer.current) {
+        cancelTimer.current();
+        cancelTimer.current = null;
       }
       return;
     }
@@ -273,36 +275,35 @@ export const MultiLanguageIdeDemo = ({
     setActiveLanguage('typescript');
 
     // Small delay to ensure state is settled before animation starts
-    const startDelay = setTimeout(() => {
+    const cancelStart = clock.after(() => {
       runAnimation();
     }, 50);
 
     return () => {
       // Clean up on unmount or when effect re-runs
-      clearTimeout(startDelay);
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
+      cancelStart();
+      if (cancelTimer.current) {
+        cancelTimer.current();
+        cancelTimer.current = null;
       }
       // Reset refs so animation can restart on next mount
       hasStarted.current = false;
       isTypingRef.current = false;
     };
-  }, [isVisible, runAnimation]);
+  }, [clock, isVisible, runAnimation]);
 
   // Reset when not visible
   useEffect(() => {
     if (!isVisible) {
-      const resetTimer = setTimeout(() => {
+      return clock.after(() => {
         setActiveLanguage('typescript');
         setDisplayedChars(0);
         setIsTypingComplete(false);
         setIsTransitioning(false);
         hasStarted.current = false;
       }, 600);
-      return () => clearTimeout(resetTimer);
     }
-  }, [isVisible]);
+  }, [clock, isVisible]);
 
   const tabs = [
     {

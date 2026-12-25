@@ -1,6 +1,7 @@
 import { IconPlayerPlay } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '~/lib/utils';
+import { useDemoClock } from '../demo-clock';
 import { VariableBadge } from './animations';
 import { DemoWindowFrame } from './demo-window-frame';
 
@@ -50,6 +51,7 @@ export const DemoTestingWindow = ({
   isActive,
   onAnimationComplete,
 }: DemoTestingWindowProps) => {
+  const clock = useDemoClock();
   const [selectedValues, setSelectedValues] = useState<Record<string, string>>(
     {},
   );
@@ -57,14 +59,13 @@ export const DemoTestingWindow = ({
   const [phase, setPhase] = useState<AnimationPhase>('idle');
   const [isRunning, setIsRunning] = useState(false);
   const [showOutputPreview, setShowOutputPreview] = useState(false);
-  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const hasAnimated = useRef(false);
+  const cancellations = useRef<Array<() => void>>([]);
 
   const clearAllTimeouts = useCallback(() => {
-    for (const t of timeoutsRef.current) {
-      clearTimeout(t);
+    for (const cancel of cancellations.current) {
+      cancel();
     }
-    timeoutsRef.current = [];
+    cancellations.current = [];
   }, []);
 
   const reset = useCallback(() => {
@@ -74,17 +75,12 @@ export const DemoTestingWindow = ({
     setPhase('idle');
     setIsRunning(false);
     setShowOutputPreview(false);
-    hasAnimated.current = false;
   }, [clearAllTimeouts]);
 
   useEffect(() => {
     if (!isActive) {
-      const resetTimer = setTimeout(reset, 600);
-      return () => clearTimeout(resetTimer);
+      return clock.after(reset, 600);
     }
-
-    if (hasAnimated.current) return;
-    hasAnimated.current = true;
 
     // Animation sequence - slowed by 0.75x (multiply delays by 1.33)
     const sequence = [
@@ -139,14 +135,13 @@ export const DemoTestingWindow = ({
     let totalDelay = 400; // slowed from 300
     for (const step of sequence) {
       totalDelay += step.delay;
-      const t = setTimeout(step.action, totalDelay);
-      timeoutsRef.current.push(t);
+      cancellations.current.push(clock.after(step.action, totalDelay));
     }
 
     return () => {
       clearAllTimeouts();
     };
-  }, [isActive, onAnimationComplete, reset, clearAllTimeouts]);
+  }, [clock, isActive, onAnimationComplete, reset, clearAllTimeouts]);
 
   const getVariantColor = (variant: string) => {
     switch (variant) {

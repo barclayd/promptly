@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useDemoClock } from '../../demo-clock';
 
 type ConfettiBurstProps = {
   active: boolean;
@@ -27,6 +28,7 @@ type Particle = {
 };
 
 export const ConfettiBurst = ({ active, className }: ConfettiBurstProps) => {
+  const clock = useDemoClock();
   const [particles, setParticles] = useState<Particle[]>([]);
 
   useEffect(() => {
@@ -45,14 +47,12 @@ export const ConfettiBurst = ({ active, className }: ConfettiBurstProps) => {
       }
       setParticles(newParticles);
 
-      const timer = setTimeout(() => {
+      return clock.after(() => {
         setParticles([]);
       }, 1500);
-
-      return () => clearTimeout(timer);
     }
     setParticles([]);
-  }, [active]);
+  }, [clock, active]);
 
   if (!active && particles.length === 0) return null;
 

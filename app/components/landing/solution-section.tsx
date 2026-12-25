@@ -9,6 +9,7 @@ import { Badge } from '~/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { AnimatedWrapper } from './animated-wrapper';
 import { CollaborativeEditorDemo } from './collaborative-editor-demo';
+import { DemoRegion } from './demo-clock';
 import { MultiLanguageIdeDemo } from './multi-language-ide-demo';
 
 const solutionTabs = [
@@ -146,12 +147,12 @@ export const SolutionSection = () => {
                   </div>
 
                   {/* Right: Visual */}
-                  <div className="relative w-full min-w-0 overflow-hidden">
+                  <DemoRegion className="relative w-full min-w-0 overflow-hidden">
                     <TabVisual
                       tab={tab.value}
                       isActive={activeTab === tab.value}
                     />
-                  </div>
+                  </DemoRegion>
                 </div>
               </TabsContent>
             ))}

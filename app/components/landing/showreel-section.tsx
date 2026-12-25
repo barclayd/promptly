@@ -14,6 +14,10 @@ import { AnimatedWrapper } from './animated-wrapper';
 // Files are immutable - upload a re-cut under a new version folder instead.
 const BASE = 'https://media.promptlycms.com/showreel/v1';
 
+// React’s video types do not yet include the native loading attribute.
+// Older browsers still honour preload="none" for the video itself.
+const videoLoading = { loading: 'lazy', preload: 'none' } as const;
+
 type AppleVideo = HTMLVideoElement & {
   webkitEnterFullscreen?: () => void;
   webkitPresentationMode?: string;
@@ -70,7 +74,7 @@ export const ShowreelSection = () => {
 
     const sync = () => {
       if (isDetached(v)) return;
-      if (inView && wantsPlay.current) play(v);
+      if (inView && !document.hidden && wantsPlay.current) play(v);
       else v.pause();
     };
     const onDetachChange = () => {
@@ -91,9 +95,11 @@ export const ShowreelSection = () => {
       { threshold: 0.5 },
     );
     observer.observe(v);
+    document.addEventListener('visibilitychange', sync);
 
     return () => {
       observer.disconnect();
+      document.removeEventListener('visibilitychange', sync);
       for (const ev of DETACH_EVENTS) v.removeEventListener(ev, onDetachChange);
     };
   }, []);
@@ -160,7 +166,7 @@ export const ShowreelSection = () => {
               muted
               loop
               playsInline
-              preload="none"
+              {...videoLoading}
               aria-label="Promptly product showreel"
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
