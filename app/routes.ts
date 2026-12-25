@@ -31,7 +31,6 @@ export default [
   route('api/authoring/save', './routes/api/authoring.save.ts'),
   route('api/authoring/read', './routes/api/authoring.read.ts'),
   route('api/authoring/restore', './routes/api/authoring.restore.ts'),
-  route('oauth/authorize', './routes/oauth.authorize.tsx'),
   route('api/auth/*', './routes/api/auth.ts'),
   route('api/prompts/create', './routes/api/prompts.create.ts'),
   route('api/prompts/run', './routes/api/prompts.run.ts'),
@@ -87,59 +86,63 @@ export default [
   route('api/snippet-versions', './routes/api/snippet-versions.ts'),
   route('api/prompts/save-snippets', './routes/api/prompts.save-snippets.ts'),
   route('api/request-upgrade', './routes/api/request-upgrade.ts'),
-  route(
-    'team/accept-invitation/:id',
-    './routes/team.accept-invitation.$id.tsx',
-  ),
-  route('invite/:id', './routes/invite.$id.tsx'),
-  route('invite/:id/callback', './routes/invite.$id.callback.tsx'),
   route('auth/social', './routes/auth/social.ts'),
-  route(
-    'onboarding/setup-workspace',
-    './routes/onboarding.setup-workspace.tsx',
-  ),
-  route('auth/oauth-complete', './routes/auth/oauth-complete.ts'),
-  layout('./routes/layouts/auth.tsx', [
-    route('login', './routes/auth/login.tsx'),
-    route('sign-up', './routes/auth/sign-up.tsx'),
-  ]),
-  layout('./routes/layouts/authenticated-providers.tsx', [
-    layout('./routes/layouts/app.tsx', [
-      route('dashboard', './routes/dashboard.tsx'),
-      route('home', './routes/home.tsx'),
-      route('logout', './routes/logout.tsx'),
-      route('prompts', './routes/prompts.tsx'),
-      route('snippets', './routes/snippets.tsx'),
-      route('composers', './routes/composers.tsx'),
-      route('analytics', './routes/analytics.tsx'),
-      route('activity', './routes/activity.tsx'),
-      route('team', './routes/team.tsx'),
-      route('settings', './routes/settings.tsx'),
-      route('settings/mcp/clients', './routes/settings.mcp-clients.tsx'),
+
+  layout('./routes/layouts/notifications.tsx', [
+    route('oauth/authorize', './routes/oauth.authorize.tsx'),
+    route(
+      'team/accept-invitation/:id',
+      './routes/team.accept-invitation.$id.tsx',
+    ),
+    route('invite/:id', './routes/invite.$id.tsx'),
+    route('invite/:id/callback', './routes/invite.$id.callback.tsx'),
+    route(
+      'onboarding/setup-workspace',
+      './routes/onboarding.setup-workspace.tsx',
+    ),
+    route('auth/oauth-complete', './routes/auth/oauth-complete.ts'),
+    layout('./routes/layouts/auth.tsx', [
+      route('login', './routes/auth/login.tsx'),
+      route('sign-up', './routes/auth/sign-up.tsx'),
     ]),
-    layout('./routes/layouts/prompt-detail.tsx', [
-      route('prompts/:promptId', './routes/prompts.promptId.tsx', {
-        id: 'prompt-detail',
-      }),
-    ]),
-    layout('./routes/layouts/prompt-compare.tsx', [
-      route(
-        'prompts/:promptId/compare',
-        './routes/prompts.promptId.compare.tsx',
-        {
-          id: 'prompt-compare',
-        },
-      ),
-    ]),
-    layout('./routes/layouts/snippet-detail.tsx', [
-      route('snippets/:snippetId', './routes/snippets.snippetId.tsx', {
-        id: 'snippet-detail',
-      }),
-    ]),
-    layout('./routes/layouts/composer-detail.tsx', [
-      route('composers/:composerId', './routes/composers.composerId.tsx', {
-        id: 'composer-detail',
-      }),
+    layout('./routes/layouts/authenticated-providers.tsx', [
+      layout('./routes/layouts/app.tsx', [
+        route('dashboard', './routes/dashboard.tsx'),
+        route('home', './routes/home.tsx'),
+        route('logout', './routes/logout.tsx'),
+        route('prompts', './routes/prompts.tsx'),
+        route('snippets', './routes/snippets.tsx'),
+        route('composers', './routes/composers.tsx'),
+        route('analytics', './routes/analytics.tsx'),
+        route('activity', './routes/activity.tsx'),
+        route('team', './routes/team.tsx'),
+        route('settings', './routes/settings.tsx'),
+        route('settings/mcp/clients', './routes/settings.mcp-clients.tsx'),
+      ]),
+      layout('./routes/layouts/prompt-detail.tsx', [
+        route('prompts/:promptId', './routes/prompts.promptId.tsx', {
+          id: 'prompt-detail',
+        }),
+      ]),
+      layout('./routes/layouts/prompt-compare.tsx', [
+        route(
+          'prompts/:promptId/compare',
+          './routes/prompts.promptId.compare.tsx',
+          {
+            id: 'prompt-compare',
+          },
+        ),
+      ]),
+      layout('./routes/layouts/snippet-detail.tsx', [
+        route('snippets/:snippetId', './routes/snippets.snippetId.tsx', {
+          id: 'snippet-detail',
+        }),
+      ]),
+      layout('./routes/layouts/composer-detail.tsx', [
+        route('composers/:composerId', './routes/composers.composerId.tsx', {
+          id: 'composer-detail',
+        }),
+      ]),
     ]),
   ]),
 ] satisfies RouteConfig;
