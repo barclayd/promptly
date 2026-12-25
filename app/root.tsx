@@ -7,6 +7,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLoaderData,
+  useLocation,
 } from 'react-router';
 import {
   PreventFlashOnWrongTheme,
@@ -278,17 +279,11 @@ export const links: Route.LinksFunction = () => [
     sizes: '180x180',
   },
   { rel: 'manifest', href: '/site.webmanifest' },
-  {
-    rel: 'preload',
-    href: '/fonts/inter-latin.woff2',
-    as: 'font',
-    type: 'font/woff2',
-    crossOrigin: 'anonymous',
-  },
 ];
 
 const AppWithTheme = ({ children }: { children: React.ReactNode }) => {
   const data = useLoaderData<typeof loader>();
+  const { pathname } = useLocation();
   const [theme] = useTheme();
 
   return (
@@ -299,6 +294,15 @@ const AppWithTheme = ({ children }: { children: React.ReactNode }) => {
         <PreventFlashOnWrongTheme ssrTheme={Boolean(data?.theme)} />
         <Meta />
         <Links />
+        {pathname !== '/' && (
+          <link
+            rel="preload"
+            href="/fonts/inter-latin.woff2"
+            as="font"
+            type="font/woff2"
+            crossOrigin="anonymous"
+          />
+        )}
       </head>
       <body>
         {children}

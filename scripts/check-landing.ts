@@ -204,6 +204,19 @@ try {
       mobile.getByRole('dialog', { name: 'Mobile navigation menu' }),
     ).toBeVisible();
     for (const page of [staticPage, mobile]) {
+      const fontPreload = page.locator('link[rel=preload][as=font]');
+      await expect(fontPreload).toHaveCount(path === '/' ? 0 : 1);
+      if (path === '/') {
+        assert.match(
+          (await page.locator('head style').allTextContents()).join(''),
+          /@font-face\s*\{[^}]*font-family:\s*Inter\b[^}]*\/fonts\/inter-latin\.woff2/,
+        );
+      } else {
+        await expect(fontPreload).toHaveAttribute(
+          'href',
+          '/fonts/inter-latin.woff2',
+        );
+      }
       await expect(
         page.getByRole('region', {
           name: /^Notifications/,
