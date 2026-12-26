@@ -136,7 +136,7 @@ export const formatCurrency = (
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
-    minimumFractionDigits: 2,
+    minimumFractionDigits: currency === 'JPY' ? 0 : 2,
     maximumFractionDigits: fractionDigits,
   }).format(amount);
 };

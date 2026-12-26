@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { CurrencyAmount } from '~/components/currency-amount';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Input } from '~/components/ui/input';
 import { InputGroupButton } from '~/components/ui/input-group';
@@ -26,7 +27,6 @@ import {
   convertFromUSD,
   detectLocaleCurrency,
   fetchExchangeRates,
-  formatCurrency,
   SUPPORTED_CURRENCIES,
   type SupportedCurrency,
 } from '~/lib/currency';
@@ -343,17 +343,20 @@ export const SnippetCostCalculatorPopover = () => {
                 </p>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Per generation</span>
-                  <span>{formatCurrency(costs.inputCost, currency)}</span>
+                  <CurrencyAmount
+                    amount={costs.inputCost}
+                    currency={currency}
+                  />
                 </div>
                 {countNum > 1 ? (
                   <div className="flex justify-between text-sm font-medium">
                     <span>Total ({countNum} generations)</span>
-                    <span>{formatCurrency(costs.total, currency)}</span>
+                    <CurrencyAmount amount={costs.total} currency={currency} />
                   </div>
                 ) : (
                   <div className="flex justify-between text-sm font-medium">
                     <span>Total</span>
-                    <span>{formatCurrency(costs.total, currency)}</span>
+                    <CurrencyAmount amount={costs.total} currency={currency} />
                   </div>
                 )}
               </>
