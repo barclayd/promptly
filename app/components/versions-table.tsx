@@ -56,25 +56,26 @@ const formatVersion = (v: Version): string | null => {
   return `${v.major}.${v.minor}.${v.patch}`;
 };
 
-const formatDateTime = (timestamp: number, timeZone?: string): string => {
-  const date = new Date(timestamp);
-  return date.toLocaleDateString('en-GB', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    ...(timeZone ? { timeZone } : {}),
-  });
-};
-
+// Browser locale data can join the date and time differently even in UTC.
+// Use the same fixed UTC text through hydration, then display local time.
+const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const subscribeDate = () => () => {};
 const VersionDate = ({ timestamp }: { timestamp: number }) => {
+  const date = new Date(timestamp);
+  const iso = date.toISOString();
   const formatted = useSyncExternalStore(
     subscribeDate,
-    () => formatDateTime(timestamp),
-    () => formatDateTime(timestamp, 'UTC'),
+    () =>
+      date.toLocaleDateString('en-GB', {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+    () =>
+      `${date.getUTCDate()} ${months[date.getUTCMonth()]}, ${iso.slice(11, 16)}`,
   );
-  return <time dateTime={new Date(timestamp).toISOString()}>{formatted}</time>;
+  return <time dateTime={iso}>{formatted}</time>;
 };
 
 const ViewVersionAction = ({ version }: { version: Version }) => {

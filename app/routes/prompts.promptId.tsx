@@ -28,7 +28,7 @@ import {
   usePresence,
 } from '~/hooks/use-presence';
 import { useResourceLimits } from '~/hooks/use-resource-limits';
-import { useUndoRedo } from '~/hooks/use-undo-redo';
+import { bindPromptUndo } from '~/hooks/use-undo-redo';
 import {
   browserAuthoringAction,
   readBrowserAuthoringDocument,
@@ -335,9 +335,6 @@ export default function PromptDetail({ loaderData }: Route.ComponentProps) {
   const [planLimitModalOpen, setPlanLimitModalOpen] = useState(false);
   const { promptCount, memberCount } = useResourceLimits();
 
-  // Initialize undo/redo keyboard listener
-  useUndoRedo();
-
   // Connect to presence/collaboration system
   const { subscribeToEvents, sendCursorUpdate, cursors } = usePresence(
     isReadOnly ? undefined : loaderData.prompt.id,
@@ -402,53 +399,56 @@ export default function PromptDetail({ loaderData }: Route.ComponentProps) {
   const initialSystemRef = useRef(loaderData.systemMessage);
   const initialUserRef = useRef(loaderData.userMessage);
 
-  // Track the last initialized prompt ID and version to detect navigation changes
-  const lastInitializedRef = useRef<{
-    promptId: string;
-    version: string | null;
-  } | null>(null);
+  // Commit the selected version before attaching its session. A render can
+  // be abandoned, and the shared editor store has other mounted subscribers.
+  const lastInitializedRef = useRef<string | null>(null);
+  const editorKey = JSON.stringify([
+    loaderData.authoring.userId,
+    loaderData.authoring.organizationId,
+    loaderData.prompt.id,
+    requestedVersion,
+  ]);
+  const attachEditor = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      if (
+        lastInitializedRef.current !== editorKey ||
+        usePromptEditorStore.getState()._promptId !== loaderData.prompt.id
+      ) {
+        lastInitializedRef.current = editorKey;
+        initialSystemRef.current = loaderData.systemMessage;
+        initialUserRef.current = loaderData.userMessage;
+        initializeAuthoringStore(() =>
+          usePromptEditorStore.getState().initialize({
+            systemMessage: loaderData.systemMessage,
+            userMessage: loaderData.userMessage,
+            schemaFields: (loaderData.schema ?? []) as unknown as SchemaField[],
+            model: loaderData.model,
+            temperature: loaderData.temperature,
+            inputData: loaderData.inputData,
+            inputDataRootName: loaderData.inputDataRootName,
+            testModel: loaderData.model,
+            testTemperature: loaderData.temperature,
+            testVersionOverride: null,
+            lastOutputTokens: loaderData.lastOutputTokens,
+            lastSystemInputTokens: loaderData.lastSystemInputTokens,
+            lastUserInputTokens: loaderData.lastUserInputTokens,
+            attachedSnippets: loaderData.attachedSnippets,
+            promptId: loaderData.prompt.id,
+          }),
+        );
+      }
+      const detach = authoringRef(node);
+      if (!detach) return;
+      const unbind = bindPromptUndo(node);
+      return () => {
+        unbind();
+        detach();
+      };
+    },
+    [authoringRef, editorKey, loaderData],
+  );
 
-  // Initialize store synchronously before first render if needed
-  // This pattern avoids the "setState during render" warning by using getState/setState
-  const currentKey = `${loaderData.prompt.id}:${isViewingOldVersion ? loaderData.requestedVersion : 'working'}`;
-  const lastKey = lastInitializedRef.current
-    ? `${lastInitializedRef.current.promptId}:${lastInitializedRef.current.version}`
-    : null;
-  const needsInit =
-    lastKey !== currentKey ||
-    usePromptEditorStore.getState()._promptId !== loaderData.prompt.id;
-
-  if (needsInit) {
-    lastInitializedRef.current = {
-      promptId: loaderData.prompt.id,
-      version: isViewingOldVersion ? loaderData.requestedVersion : 'working',
-    };
-    initialSystemRef.current = loaderData.systemMessage;
-    initialUserRef.current = loaderData.userMessage;
-
-    // Use getState().initialize() to avoid triggering React's render warning
-    initializeAuthoringStore(() =>
-      usePromptEditorStore.getState().initialize({
-        systemMessage: loaderData.systemMessage,
-        userMessage: loaderData.userMessage,
-        schemaFields: (loaderData.schema ?? []) as unknown as SchemaField[],
-        model: loaderData.model,
-        temperature: loaderData.temperature,
-        inputData: loaderData.inputData,
-        inputDataRootName: loaderData.inputDataRootName,
-        testModel: loaderData.model,
-        testTemperature: loaderData.temperature,
-        testVersionOverride: null,
-        lastOutputTokens: loaderData.lastOutputTokens,
-        lastSystemInputTokens: loaderData.lastSystemInputTokens,
-        lastUserInputTokens: loaderData.lastUserInputTokens,
-        attachedSnippets: loaderData.attachedSnippets,
-        promptId: loaderData.prompt.id,
-      }),
-    );
-  }
-
-  // Get state and actions from store (after initialization)
   const systemMessage = usePromptEditorStore((state) => state.systemMessage);
   const userMessage = usePromptEditorStore((state) => state.userMessage);
   const setSystemMessage = usePromptEditorStore(
@@ -669,7 +669,7 @@ export default function PromptDetail({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col" ref={authoringRef}>
+    <div className="flex flex-1 flex-col" ref={attachEditor}>
       {!isViewingOldVersion && <AuthoringStatus session={authoringSession} />}
       {/* Readonly banner when viewing old version */}
       {isViewingOldVersion && (

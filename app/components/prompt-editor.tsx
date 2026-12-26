@@ -1,7 +1,6 @@
 import { IconCopy, IconCornerDownLeft } from '@tabler/icons-react';
 import { Check, CheckCircle2, InfoIcon, Loader2, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
-
 import { CostCalculatorPopover } from '~/components/cost-calculator-popover';
 import {
   InputGroup,
@@ -15,6 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '~/components/ui/tooltip';
+import { copyText } from '~/lib/clipboard';
 import { cn } from '~/lib/utils';
 
 const getPromptTooltipContent = (title: string) => {
@@ -169,8 +169,9 @@ export const PromptEditor = ({
 
   const handleCopy = async () => {
     if (!value) return;
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
+    const success = await copyText(value);
+    setCopied(success);
+    if (!success) return;
     setTimeout(() => setCopied(false), 5000);
   };
 
@@ -260,7 +261,12 @@ export const PromptEditor = ({
               <Save className="cursor-not-allowed" />
             )}
           </InputGroupButton>
-          <InputGroupButton variant="ghost" size="icon-xs" onClick={handleCopy}>
+          <InputGroupButton
+            variant="ghost"
+            size="icon-xs"
+            onClick={handleCopy}
+            aria-label={copied ? `${title} copied` : `Copy ${title}`}
+          >
             {copied ? (
               <Check className="size-4 text-emerald-500 animate-in zoom-in duration-200" />
             ) : (

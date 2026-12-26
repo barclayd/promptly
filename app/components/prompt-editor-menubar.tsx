@@ -25,6 +25,7 @@ import {
 } from '~/components/ui/menubar';
 import { useAuthoringDialog } from '~/hooks/use-authoring-dialog';
 import { useUndoRedo } from '~/hooks/use-undo-redo';
+import { copyText } from '~/lib/clipboard';
 
 type PromptEditorMenubarProps = {
   prompt: {
@@ -50,11 +51,11 @@ export const PromptEditorMenubar = ({
 
   const handleCopyLink = async () => {
     const url = `${window.location.origin}${location.pathname}`;
-    await navigator.clipboard.writeText(url);
+    await copyText(url);
   };
 
   const handleCopyPromptId = async () => {
-    await navigator.clipboard.writeText(prompt.id);
+    if (!(await copyText(prompt.id))) return;
     toast.success('Prompt ID copied to clipboard', {
       position: 'bottom-center',
     });

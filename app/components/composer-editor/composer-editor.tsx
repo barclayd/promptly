@@ -11,6 +11,7 @@ import {
   InputGroupButton,
   InputGroupText,
 } from '~/components/ui/input-group';
+import { copyText } from '~/lib/clipboard';
 import { cn } from '~/lib/utils';
 import { useComposerEditorStore } from '~/stores/composer-editor-store';
 import { ComposerToolbar } from './composer-toolbar';
@@ -189,8 +190,9 @@ export const ComposerEditor = ({
     if (!editor) return;
     const text = editor.getText();
     if (!text) return;
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
+    const success = await copyText(text);
+    setCopied(success);
+    if (!success) return;
     setTimeout(() => setCopied(false), 5000);
   }, [editor]);
 
@@ -239,7 +241,12 @@ export const ComposerEditor = ({
               <Save className="cursor-not-allowed" />
             )}
           </InputGroupButton>
-          <InputGroupButton variant="ghost" size="icon-xs" onClick={handleCopy}>
+          <InputGroupButton
+            variant="ghost"
+            size="icon-xs"
+            onClick={handleCopy}
+            aria-label={copied ? 'Composer text copied' : 'Copy composer text'}
+          >
             {copied ? (
               <Check className="size-4 text-emerald-500 animate-in zoom-in duration-200" />
             ) : (

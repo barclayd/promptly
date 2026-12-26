@@ -102,35 +102,6 @@ const initialState: PromptEditorState = {
   _initialized: false,
 };
 
-const createThrottle = <T extends (...args: Parameters<T>) => ReturnType<T>>(
-  fn: T,
-  wait: number,
-): ((...args: Parameters<T>) => void) => {
-  let lastCall = 0;
-  let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-  return (...args: Parameters<T>) => {
-    const now = Date.now();
-
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-
-    if (now - lastCall >= wait) {
-      lastCall = now;
-      fn(...args);
-    } else {
-      timeoutId = setTimeout(
-        () => {
-          lastCall = Date.now();
-          fn(...args);
-        },
-        wait - (now - lastCall),
-      );
-    }
-  };
-};
-
 export const usePromptEditorStore = create<PromptEditorStore>()(
   temporal(
     (set) => ({
@@ -271,10 +242,34 @@ export const usePromptEditorStore = create<PromptEditorStore>()(
         attachedSnippets: state.attachedSnippets,
       }),
       limit: 100,
-      handleSet: (handleSet) =>
-        createThrottle<typeof handleSet>((state) => {
-          handleSet(state);
-        }, 500),
+      // Record the first edit in each typing burst immediately. A delayed
+      // history write could outlive clear() and undo into another prompt.
+      handleSet: (record) => {
+        let lastField: string | undefined;
+        let lastSnapshot = 0;
+        return (previous, _, current) => {
+          const field =
+            typeof previous !== 'function'
+              ? (['systemMessage', 'userMessage'] as const).find(
+                  (key) => previous[key] !== current[key],
+                )
+              : undefined;
+          const { pastStates, futureStates } =
+            usePromptEditorStore.temporal.getState();
+          const now = Date.now();
+          if (
+            field &&
+            field === lastField &&
+            pastStates.length &&
+            !futureStates.length &&
+            now - lastSnapshot < 500
+          )
+            return;
+          lastField = field;
+          lastSnapshot = now;
+          record(previous);
+        };
+      },
       equality: (pastState, currentState) => {
         // Typing changes the undo state without needing to compare the input data.
         if (

@@ -1,68 +1,60 @@
 import { useSyncExternalStore } from 'react';
 import { usePromptEditorStore } from '~/stores/prompt-editor-store';
 
-let listenerSetup = false;
-
-const setupUndoRedoListener = () => {
-  if (typeof window === 'undefined') return;
-  if (listenerSetup) return;
-  listenerSetup = true;
-
-  // Use beforeinput to intercept undo/redo before native handling (for real user Cmd+Z)
-  document.addEventListener(
+// Bind once to the mounted editor, including mobile where there is no
+// menubar. Leave native undo alone on other routes and unmanaged inputs.
+export const bindPromptUndo = (editor: HTMLElement) => {
+  const controller = new AbortController();
+  const options = { signal: controller.signal, capture: true };
+  editor.addEventListener(
     'beforeinput',
-    (e) => {
-      if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo')
+    (event) => {
+      if (
+        !(event.target instanceof HTMLElement) ||
+        !event.target.hasAttribute('data-managed-undo')
+      )
         return;
-
-      const target = e.target as HTMLElement;
-      const isManagedUndo = target.dataset.managedUndo !== undefined;
-
-      if (!isManagedUndo) {
+      if (
+        event.inputType !== 'historyUndo' &&
+        event.inputType !== 'historyRedo'
+      )
         return;
-      }
-
-      e.preventDefault();
-
-      const temporal = usePromptEditorStore.temporal.getState();
-      if (e.inputType === 'historyRedo') {
-        temporal.redo();
-      } else {
-        temporal.undo();
-      }
+      event.preventDefault();
+      const history = usePromptEditorStore.temporal.getState();
+      if (event.inputType === 'historyRedo') history.redo();
+      else history.undo();
     },
-    true,
+    options,
   );
-
-  // Handle keydown for all contexts - both managed text inputs and elsewhere
-  document.addEventListener(
+  editor.addEventListener(
     'keydown',
-    (e) => {
-      // Only handle Cmd/Ctrl+Z
-      if (!((e.metaKey || e.ctrlKey) && e.key === 'z')) return;
-
-      const target = e.target as HTMLElement;
-      const isTextInput =
-        target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
-      const isManagedUndo = target.dataset.managedUndo !== undefined;
-
-      // For unmanaged text inputs, let native undo work
-      if (isTextInput && !isManagedUndo) {
+    (event) => {
+      if (
+        event.isComposing ||
+        event.altKey ||
+        !(event.metaKey || event.ctrlKey)
+      )
         return;
-      }
-
-      // For managed inputs and non-text contexts, use store undo/redo
-      e.preventDefault();
-
-      const temporal = usePromptEditorStore.temporal.getState();
-      if (e.shiftKey) {
-        temporal.redo();
-      } else {
-        temporal.undo();
-      }
+      const key = event.key.toLowerCase();
+      const redo =
+        (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+      if (!redo && key !== 'z') return;
+      const target = event.target;
+      if (
+        !(target instanceof HTMLElement) ||
+        target.isContentEditable ||
+        (target.matches('input, textarea') &&
+          !target.hasAttribute('data-managed-undo'))
+      )
+        return;
+      event.preventDefault();
+      const history = usePromptEditorStore.temporal.getState();
+      if (redo) history.redo();
+      else history.undo();
     },
-    true,
+    options,
   );
+  return () => controller.abort();
 };
 
 // Subscribe to temporal state for canUndo/canRedo
@@ -81,8 +73,6 @@ const getCanRedo = () => {
 };
 
 export const useUndoRedo = () => {
-  setupUndoRedoListener();
-
   const canUndo = useSyncExternalStore(
     subscribeToTemporal,
     getCanUndo,

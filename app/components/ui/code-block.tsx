@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Button } from '~/components/ui/button';
+import { copyText } from '~/lib/clipboard';
 
 interface CodeBlockProps {
   code: string;
@@ -18,8 +19,9 @@ export const CodeBlock = ({
   const [copied, setCopied] = useState(false);
 
   const copyToClipboard = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
+    const success = await copyText(code);
+    setCopied(success);
+    if (!success) return;
     setTimeout(() => setCopied(false), 2000);
   };
 

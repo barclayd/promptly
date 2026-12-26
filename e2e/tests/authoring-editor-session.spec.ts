@@ -4,6 +4,7 @@ import {
   getBrowserEditorSession,
 } from '../../app/lib/authoring/editor-session';
 import { promptDefinitionSchema } from '../../app/lib/validations/authoring';
+import { usePromptEditorStore } from '../../app/stores/prompt-editor-store';
 import { expect, test } from '../fixtures/base';
 
 const prompt = (id: string): BrowserAuthoringDocument => ({
@@ -91,5 +92,64 @@ test('editor sessions release old documents but retain mounted and unconfirmed e
   } finally {
     globalThis.fetch = originalFetch;
     Reflect.deleteProperty(globalThis, 'window');
+  }
+});
+
+test('only accepted remote revisions invalidate whole-prompt undo and redo', async () => {
+  const store = usePromptEditorStore;
+  const originalFetch = globalThis.fetch;
+  const initial = prompt('shared');
+  const saved = {
+    ...initial,
+    revision: 'r2',
+    definition: { ...initial.definition, systemMessage: 'Local edit' },
+  };
+  const remote = {
+    ...saved,
+    revision: 'r3',
+    definition: { ...saved.definition, userMessage: 'Collaborator edit' },
+  };
+  globalThis.fetch = async () =>
+    Response.json({ status: 'saved', document: saved });
+  store
+    .getState()
+    .initialize({ ...store.getInitialState(), promptId: initial.id });
+  const session = getBrowserEditorSession(initial);
+  const detach = attachBrowserEditorSession(session);
+  try {
+    store.getState().setSystemMessage('Local edit');
+    expect((await session.flush()).status).toBe('saved');
+    session.receiveRemote(saved);
+    session.receiveRemote(initial);
+    expect(store.temporal.getState().pastStates).toHaveLength(1);
+
+    session.receiveRemote(remote);
+    store.temporal.getState().undo();
+    expect(store.getState()).toMatchObject({
+      systemMessage: 'Local edit',
+      userMessage: 'Collaborator edit',
+    });
+    expect(session.getSnapshot().dirty).toBe(false);
+
+    store.getState().setSystemMessage('Keep this');
+    store.getState().setUserMessage('Undo this');
+    store.temporal.getState().undo();
+    session.receiveRemote({ ...remote, revision: 'r4' });
+    expect(store.temporal.getState().futureStates).toHaveLength(1);
+    expect(session.reapplyLocal()).toBe(true);
+    store.temporal.getState().redo();
+    expect(store.getState().userMessage).toBe('Collaborator edit');
+    expect(store.getState().systemMessage).toBe('Keep this');
+
+    store.getState().setSystemMessage('Discard this');
+    session.receiveRemote({ ...remote, revision: 'r5' });
+    expect(session.acceptRemote()).toBe(true);
+    store.temporal.getState().undo();
+    expect(store.getState().systemMessage).toBe('Local edit');
+    expect(session.getSnapshot().dirty).toBe(false);
+  } finally {
+    detach();
+    store.getState().reset();
+    globalThis.fetch = originalFetch;
   }
 });
