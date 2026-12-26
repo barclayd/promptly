@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 export type PresenceUser = {
   id: string;
@@ -392,23 +392,23 @@ const handleMessage = (promptId: string, data: ServerMessage): void => {
 };
 
 const connect = (promptId: string): void => {
-  // Don't reconnect if already connected
-  if (socketByPromptId.has(promptId)) return;
-
-  // Clear any pending reconnect
-  const existingTimeout = reconnectTimeoutByPromptId.get(promptId);
-  if (existingTimeout) {
-    clearTimeout(existingTimeout);
-    reconnectTimeoutByPromptId.delete(promptId);
-  }
+  // A remount during backoff must share the pending retry.
+  if (
+    !subscribersByPromptId.has(promptId) ||
+    socketByPromptId.has(promptId) ||
+    reconnectTimeoutByPromptId.has(promptId)
+  )
+    return;
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${protocol}//${window.location.host}/api/presence/${promptId}`;
 
   const socket = new WebSocket(wsUrl);
   socketByPromptId.set(promptId, socket);
+  const isCurrent = () => socketByPromptId.get(promptId) === socket;
 
   socket.onopen = () => {
+    if (!isCurrent()) return;
     updateState(promptId, { isConnected: true, error: null });
     fireEventCallbacks(promptId, 'connected', null);
     // Reset retry count on successful connection
@@ -454,6 +454,7 @@ const connect = (promptId: string): void => {
   };
 
   socket.onmessage = (event) => {
+    if (!isCurrent()) return;
     try {
       const data = JSON.parse(event.data) as ServerMessage;
       handleMessage(promptId, data);
@@ -463,8 +464,8 @@ const connect = (promptId: string): void => {
   };
 
   socket.onclose = () => {
+    if (!isCurrent()) return;
     socketByPromptId.delete(promptId);
-    updateState(promptId, { isConnected: false });
 
     // Reconnect if there are still subscribers (with exponential backoff)
     const subscribers = subscribersByPromptId.get(promptId);
@@ -479,9 +480,11 @@ const connect = (promptId: string): void => {
       }, delay);
       reconnectTimeoutByPromptId.set(promptId, timeout);
     }
+    updateState(promptId, { isConnected: false });
   };
 
   socket.onerror = () => {
+    if (!isCurrent()) return;
     updateState(promptId, { error: 'Connection error' });
   };
 };
@@ -511,8 +514,8 @@ const disconnect = (promptId: string): void => {
 
     const socket = socketByPromptId.get(promptId);
     if (socket) {
-      socket.close();
       socketByPromptId.delete(promptId);
+      socket.close();
     }
 
     const reconnectTimeout = reconnectTimeoutByPromptId.get(promptId);
@@ -723,11 +726,15 @@ export const subscribeToPresenceEvents = (
 };
 
 export const usePresence = (promptId: string | undefined) => {
-  const state = useSyncExternalStore(
-    (callback) => {
+  const subscribeToPrompt = useCallback(
+    (callback: () => void) => {
       if (!promptId) return () => {};
       return subscribe(promptId, callback);
     },
+    [promptId],
+  );
+  const state = useSyncExternalStore(
+    subscribeToPrompt,
     () => (promptId ? getState(promptId) : DEFAULT_STATE),
     getServerSnapshot,
   );

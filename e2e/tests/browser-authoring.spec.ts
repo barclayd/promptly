@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { Page, WebSocketRoute } from '@playwright/test';
 import type { BrowserAuthoringDocument } from '../../app/lib/authoring/browser-types';
 import { test as base, expect } from '../fixtures/base';
 
@@ -125,6 +125,35 @@ test('browser prompt save preserves edits made during an in-flight save and undo
   } finally {
     release.resolve();
     await page.unroute('**/api/authoring/save');
+    await removeDocument(page, 'prompt', id);
+  }
+});
+
+test('a dropped presence connection backs off and refreshes the editor on reconnect', async ({
+  authenticatedPage: page,
+}) => {
+  const { id, url } = await createDocument(page, 'prompt');
+  const sockets: { socket: WebSocketRoute; openedAt: number }[] = [];
+  try {
+    await page.routeWebSocket(`**/api/presence/${id}`, (socket) => {
+      sockets.push({ socket, openedAt: performance.now() });
+    });
+    await page.goto(url);
+    await expect.poll(() => sockets.length).toBe(1);
+    await page.waitForLoadState('networkidle');
+    // The mock socket won't forward this revision. Reconnecting must fetch it.
+    const original = await readDocument(page, 'prompt', id);
+    await saveRemote(page, original, { systemMessage: 'Missed revision' });
+    const system = page.locator('#textarea-system-prompt');
+    await expect(system).not.toHaveValue('Missed revision');
+
+    const droppedAt = performance.now();
+    await sockets[0].socket.close();
+    await expect.poll(() => sockets.length).toBe(2);
+    // First backoff is 3s with ±50% jitter.
+    expect(sockets[1].openedAt - droppedAt).toBeGreaterThanOrEqual(1500);
+    await expect(system).toHaveValue('Missed revision');
+  } finally {
     await removeDocument(page, 'prompt', id);
   }
 });
