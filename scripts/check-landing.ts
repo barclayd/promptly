@@ -6,7 +6,8 @@
  * bun run scripts/check-landing.ts
  */
 import assert from 'node:assert/strict';
-import { chromium, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { chromium, expect, type Page } from '@playwright/test';
 import {
   guidePaths,
   marketingOrigin,
@@ -14,6 +15,43 @@ import {
 } from '../app/lib/marketing';
 
 const preview = 'http://localhost:8788';
+const emailSubjects = new Map([
+  ['/contact', ['sales enquiry', 'support']],
+  ['/security', ['security report']],
+  ['/privacy', ['privacy enquiry']],
+]);
+
+// Toggle the already loaded sheet to isolate the inline CSS without racing
+// hydration, network requests or font downloads.
+const checkInitialLayout = async (mobile: Page, path: string) => {
+  const [initial, complete] = await mobile.evaluate(async () => {
+    const sheets = Array.from(document.styleSheets).filter(
+      (sheet) =>
+        sheet.href &&
+        !sheet.disabled &&
+        matchMedia(sheet.media.mediaText || 'all').matches,
+    );
+    if (!sheets.length) throw new Error('Missing full stylesheet');
+    const measure = async (disabled: boolean) => {
+      for (const sheet of sheets) sheet.disabled = disabled;
+      if (!(await document.fonts.load('16px Inter')).length)
+        throw new Error('Missing Inter');
+      await document.fonts.ready;
+      return Array.from(
+        document.querySelectorAll(
+          'main, main :is(header, h1, h2, p, li, pre, figure, img, aside, a, ul)',
+        ),
+        (element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return [element.tagName, ...[x, y, width, height].map(Math.round)];
+        },
+      );
+    };
+    return [await measure(true), await measure(false)];
+  });
+  assert.deepEqual(initial, complete, `Initial CSS shifts content at ${path}`);
+};
+
 const get = async (path: string, status = 200) => {
   const response = await fetch(preview + path, { redirect: 'manual' });
   assert.equal(response.status, status, path);
@@ -69,8 +107,32 @@ try {
     const redirect = await get(filename, 308);
     assert.equal(redirect.headers.get('location'), path, filename);
     const response = await staticPage.goto(path);
-    assert.equal(response?.status(), 200, path);
+    assert(response, path);
+    assert.equal(response.status(), 200, path);
     assert.equal(staticPage.url(), preview + path);
+    const mailto = emailSubjects
+      .get(path)
+      ?.map(
+        (subject) =>
+          `mailto:enquiries@danbarclay.dev?subject=${encodeURIComponent(`Promptly ${subject}`)}`,
+      );
+    if (mailto) {
+      assert.doesNotMatch(
+        response.headers()['cache-control'] ?? '',
+        /\bno-transform\b/i,
+        path,
+      );
+      // Cloudflare can strip the guards in transit. Inspect the export itself.
+      const html = await readFile(`build/landing-pages${filename}`, 'utf8');
+      const guarded = html.matchAll(
+        /<!--email_off-->\s*<a\b[^>]*href="(mailto:[^"]+)"[^>]*>.*?<\/a>\s*<!--\/email_off-->/gs,
+      );
+      assert.deepEqual(
+        Array.from(guarded, (match) => match[1]),
+        mailto,
+        path,
+      );
+    }
     await expect(staticPage.locator('link[rel=canonical]')).toHaveAttribute(
       'href',
       marketingOrigin + path,
@@ -166,6 +228,7 @@ try {
     // Trigger the menu to verify that the exported scripts actually hydrate.
     await mobile.goto(path);
     await expect(mobile).toHaveTitle(title);
+    if (path !== '/') await checkInitialLayout(mobile, path);
     if (path === '/') {
       for (const page of [staticPage, mobile]) {
         const example = page.locator('#example');
@@ -204,18 +267,18 @@ try {
       mobile.getByRole('dialog', { name: 'Mobile navigation menu' }),
     ).toBeVisible();
     for (const page of [staticPage, mobile]) {
-      const fontPreload = page.locator('link[rel=preload][as=font]');
-      await expect(fontPreload).toHaveCount(path === '/' ? 0 : 1);
-      if (path === '/') {
-        assert.match(
-          (await page.locator('head style').allTextContents()).join(''),
-          /@font-face\s*\{[^}]*font-family:\s*Inter\b[^}]*\/fonts\/inter-latin\.woff2/,
-        );
-      } else {
-        await expect(fontPreload).toHaveAttribute(
-          'href',
-          '/fonts/inter-latin.woff2',
-        );
+      await expect(page.locator('link[rel=preload][as=font]')).toHaveCount(0);
+      assert.match(
+        (await page.locator('head style').allTextContents()).join(''),
+        /@font-face\s*\{[^}]*font-family:\s*Inter\b[^}]*\/fonts\/inter-latin\.woff2/,
+      );
+      if (mailto) {
+        const addresses = page.locator('a[href^="mailto:"]');
+        await expect(addresses).toHaveCount(mailto.length);
+        for (const [index, href] of mailto.entries()) {
+          await expect(addresses.nth(index)).toHaveAttribute('href', href);
+          await expect(addresses.nth(index)).toBeVisible();
+        }
       }
       await expect(
         page.getByRole('region', {

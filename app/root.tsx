@@ -7,7 +7,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLoaderData,
-  useLocation,
+  useMatches,
 } from 'react-router';
 import {
   PreventFlashOnWrongTheme,
@@ -283,7 +283,10 @@ export const links: Route.LinksFunction = () => [
 
 const AppWithTheme = ({ children }: { children: React.ReactNode }) => {
   const data = useLoaderData<typeof loader>();
-  const { pathname } = useLocation();
+  // Reuse the IDs from routes.ts to avoid loading marketing data on every route.
+  const isMarketingPage = useMatches().some(
+    ({ id }) => id === 'routes/landing' || id.startsWith('marketing/'),
+  );
   const [theme] = useTheme();
 
   return (
@@ -294,7 +297,7 @@ const AppWithTheme = ({ children }: { children: React.ReactNode }) => {
         <PreventFlashOnWrongTheme ssrTheme={Boolean(data?.theme)} />
         <Meta />
         <Links />
-        {pathname !== '/' && (
+        {!isMarketingPage && (
           <link
             rel="preload"
             href="/fonts/inter-latin.woff2"
