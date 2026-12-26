@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 export type PresenceUser = {
   id: string;
@@ -134,11 +134,8 @@ const stateByPromptId = new Map<string, PresenceState>();
 const socketByPromptId = new Map<string, WebSocket>();
 const subscribersByPromptId = new Map<string, Set<() => void>>();
 const eventCallbacksByPromptId = new Map<string, Set<PresenceEventCallbacks>>();
-const reconnectTimeoutByPromptId = new Map<
-  string,
-  ReturnType<typeof setTimeout>
->();
-const retryCountByPromptId = new Map<string, number>();
+type Retry = { count: number; resumed: boolean; cancel?: () => void };
+const retryByPromptId = new Map<string, Retry>();
 
 // Exponential backoff with 50% jitter: prevents reconnection storms after deploys
 const getRetryDelay = (retryCount: number): number => {
@@ -392,27 +389,27 @@ const handleMessage = (promptId: string, data: ServerMessage): void => {
 };
 
 const connect = (promptId: string): void => {
-  // Don't reconnect if already connected
-  if (socketByPromptId.has(promptId)) return;
-
-  // Clear any pending reconnect
-  const existingTimeout = reconnectTimeoutByPromptId.get(promptId);
-  if (existingTimeout) {
-    clearTimeout(existingTimeout);
-    reconnectTimeoutByPromptId.delete(promptId);
-  }
+  // A remount during backoff must share the pending retry.
+  if (
+    !subscribersByPromptId.has(promptId) ||
+    socketByPromptId.has(promptId) ||
+    retryByPromptId.get(promptId)?.cancel
+  )
+    return;
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${protocol}//${window.location.host}/api/presence/${promptId}`;
 
   const socket = new WebSocket(wsUrl);
   socketByPromptId.set(promptId, socket);
+  const isCurrent = () => socketByPromptId.get(promptId) === socket;
 
   socket.onopen = () => {
+    if (!isCurrent()) return;
     updateState(promptId, { isConnected: true, error: null });
     fireEventCallbacks(promptId, 'connected', null);
     // Reset retry count on successful connection
-    retryCountByPromptId.delete(promptId);
+    retryByPromptId.delete(promptId);
 
     // Send init message to request current presence list
     // This follows the Cloudflare best practice of client-initiated data exchange
@@ -454,6 +451,7 @@ const connect = (promptId: string): void => {
   };
 
   socket.onmessage = (event) => {
+    if (!isCurrent()) return;
     try {
       const data = JSON.parse(event.data) as ServerMessage;
       handleMessage(promptId, data);
@@ -463,25 +461,41 @@ const connect = (promptId: string): void => {
   };
 
   socket.onclose = () => {
+    if (!isCurrent()) return;
     socketByPromptId.delete(promptId);
-    updateState(promptId, { isConnected: false });
 
     // Reconnect if there are still subscribers (with exponential backoff)
     const subscribers = subscribersByPromptId.get(promptId);
     if (subscribers && subscribers.size > 0) {
-      const retryCount = retryCountByPromptId.get(promptId) ?? 0;
-      const delay = getRetryDelay(retryCount);
-      retryCountByPromptId.set(promptId, retryCount + 1);
-
-      const timeout = setTimeout(() => {
-        reconnectTimeoutByPromptId.delete(promptId);
+      const retry: Retry = retryByPromptId.get(promptId) ?? {
+        count: 0,
+        resumed: false,
+      };
+      const reconnect = () => {
+        retry.cancel?.();
         connect(promptId);
-      }, delay);
-      reconnectTimeoutByPromptId.set(promptId, timeout);
+      };
+      // An online signal can shorten one wait per outage. A failed handshake
+      // still backs off, even if the network keeps flapping.
+      const resume = () => {
+        retry.resumed = true;
+        reconnect();
+      };
+      const timeout = setTimeout(reconnect, getRetryDelay(retry.count));
+      retry.count++;
+      if (!retry.resumed) window.addEventListener('online', resume);
+      retry.cancel = () => {
+        clearTimeout(timeout);
+        window.removeEventListener('online', resume);
+        retry.cancel = undefined;
+      };
+      retryByPromptId.set(promptId, retry);
     }
+    updateState(promptId, { isConnected: false });
   };
 
   socket.onerror = () => {
+    if (!isCurrent()) return;
     updateState(promptId, { error: 'Connection error' });
   };
 };
@@ -511,17 +525,12 @@ const disconnect = (promptId: string): void => {
 
     const socket = socketByPromptId.get(promptId);
     if (socket) {
-      socket.close();
       socketByPromptId.delete(promptId);
+      socket.close();
     }
 
-    const reconnectTimeout = reconnectTimeoutByPromptId.get(promptId);
-    if (reconnectTimeout) {
-      clearTimeout(reconnectTimeout);
-      reconnectTimeoutByPromptId.delete(promptId);
-    }
-
-    retryCountByPromptId.delete(promptId);
+    retryByPromptId.get(promptId)?.cancel?.();
+    retryByPromptId.delete(promptId);
     stateByPromptId.delete(promptId);
 
     // Clean up throttle timers and cached values
@@ -723,11 +732,15 @@ export const subscribeToPresenceEvents = (
 };
 
 export const usePresence = (promptId: string | undefined) => {
-  const state = useSyncExternalStore(
-    (callback) => {
+  const subscribeToPrompt = useCallback(
+    (callback: () => void) => {
       if (!promptId) return () => {};
       return subscribe(promptId, callback);
     },
+    [promptId],
+  );
+  const state = useSyncExternalStore(
+    subscribeToPrompt,
     () => (promptId ? getState(promptId) : DEFAULT_STATE),
     getServerSnapshot,
   );
