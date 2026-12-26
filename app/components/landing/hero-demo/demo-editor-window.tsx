@@ -176,10 +176,12 @@ export const DemoEditorWindow = ({
           <span>
             {variableCount} variable{variableCount !== 1 ? 's' : ''}
           </span>
-          <span className={saved ? 'text-emerald-500' : ''}>
+          <span
+            className={saved ? 'text-emerald-700 dark:text-emerald-400' : ''}
+          >
             {saved ? 'Saved ✓' : 'Auto-saving...'}
           </span>
-          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px]">
+          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px] text-zinc-600 dark:text-zinc-300">
             Claude Sonnet 4.6
           </span>
         </div>

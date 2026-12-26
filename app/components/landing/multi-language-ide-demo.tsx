@@ -158,7 +158,7 @@ export const MultiLanguageIdeDemo = ({
   const [isTransitioning, setIsTransitioning] = useState(false);
 
   const cancelTimer = useRef<(() => void) | null>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLElement>(null);
   const hasStarted = useRef(false);
   const isTypingRef = useRef(false);
 
@@ -204,10 +204,10 @@ export const MultiLanguageIdeDemo = ({
         charIndex++;
         setDisplayedChars(charIndex);
 
-        // Auto-scroll
-        if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollTop =
-            scrollContainerRef.current.scrollHeight;
+        // Leave scrolling to the reader while the code has keyboard focus.
+        const container = scrollContainerRef.current;
+        if (container && container !== document.activeElement) {
+          container.scrollTop = container.scrollHeight;
         }
 
         cancelTimer.current = clock.after(typeNextChar, CHAR_DELAY);
@@ -350,8 +350,8 @@ export const MultiLanguageIdeDemo = ({
           className={cn(
             'px-2 py-0.5 rounded text-[10px] font-medium transition-all duration-300',
             activeLanguage === 'typescript'
-              ? 'bg-blue-500/10 text-blue-500 dark:text-blue-400'
-              : 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400',
+              ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400'
+              : 'bg-yellow-500/10 text-yellow-800 dark:text-yellow-400',
           )}
         >
           {activeLanguage === 'typescript' ? 'TypeScript' : 'Python'}
@@ -359,17 +359,20 @@ export const MultiLanguageIdeDemo = ({
       </div>
 
       {/* Code editor area */}
-      <div
+      <section
         ref={scrollContainerRef}
+        aria-label="TypeScript and Python prompt examples"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need focus to scroll the code sample.
+        tabIndex={0}
         className={cn(
-          'p-3 h-[240px] overflow-y-auto overflow-x-hidden scrollbar-hide relative bg-zinc-950 transition-opacity duration-300',
+          'p-3 h-[240px] overflow-y-auto overflow-x-hidden scrollbar-hide relative bg-zinc-950 transition-opacity duration-300 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400',
           isTransitioning && 'opacity-0',
         )}
       >
         <pre className="font-mono text-xs leading-relaxed overflow-hidden w-full max-w-full">
           <div className="flex w-full max-w-full overflow-hidden">
             {/* Line numbers gutter */}
-            <div className="flex-shrink-0 pr-3 mr-3 border-r border-zinc-800 text-zinc-600 select-none text-right">
+            <div className="flex-shrink-0 pr-3 mr-3 border-r border-zinc-800 text-zinc-400 select-none text-right">
               {Array.from(
                 { length: displayedChars > 0 ? lineCount : 1 },
                 (_, lineIndex) => {
@@ -409,7 +412,7 @@ export const MultiLanguageIdeDemo = ({
             </code>
           </div>
         </pre>
-      </div>
+      </section>
 
       {/* Bottom status bar */}
       <div className="flex items-center justify-between px-3 py-2 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
@@ -435,11 +438,11 @@ export const MultiLanguageIdeDemo = ({
         </div>
         <div className="flex items-center gap-2">
           {isTypingComplete && (
-            <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-[10px] animate-in fade-in duration-300">
+            <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400 text-[10px] animate-in fade-in duration-300">
               Ready to run
             </span>
           )}
-          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px]">
+          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px]">
             @promptlycms/prompts
           </span>
         </div>

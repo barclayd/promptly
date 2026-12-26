@@ -28,7 +28,7 @@ export const HowItWorksStep = ({
 
       <div className="h-full flex flex-col">
         <div className="flex items-center gap-4 mb-6">
-          <div className="size-10 rounded-full bg-gradient-to-br from-indigo-700 to-purple-700 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-500/25">
+          <div className="size-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-500/25">
             {step}
           </div>
           <h3 className="text-xl font-semibold">{title}</h3>

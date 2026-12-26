@@ -22,9 +22,9 @@ export const PricingCard = ({
   return (
     <div
       className={cn(
-        'relative h-full flex flex-col p-6 lg:p-8 rounded-2xl border transition-all duration-300',
+        'relative flex flex-col p-8 rounded-2xl border transition-all duration-300',
         trial
-          ? 'border-indigo-500/50 bg-gradient-to-b from-indigo-500/5 to-transparent shadow-xl shadow-indigo-500/10 dark:shadow-indigo-500/5 lg:scale-105 z-10'
+          ? 'border-indigo-500/50 bg-gradient-to-b from-indigo-500/5 to-transparent shadow-xl shadow-indigo-500/10 dark:shadow-indigo-500/5 scale-105 z-10'
           : 'border-border/50 bg-card hover:border-border hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/20',
         className,
       )}

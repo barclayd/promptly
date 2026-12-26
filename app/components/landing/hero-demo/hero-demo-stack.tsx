@@ -170,7 +170,7 @@ export const HeroDemoStack = ({ className }: HeroDemoStackProps) => {
       </div>
 
       {/* Label and progress indicators - always visible below windows */}
-      <div className="flex flex-col items-center gap-4">
+      <div className="flex flex-col items-center gap-4 pointer-fine:gap-2">
         {/* Animated label */}
         <AnimatedLabel
           text={WINDOW_LABELS[activeIndex].text}
@@ -183,7 +183,7 @@ export const HeroDemoStack = ({ className }: HeroDemoStackProps) => {
             <button
               type="button"
               key={window.id}
-              className="group grid size-11 place-items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
+              className="group grid size-11 pointer-fine:size-7 place-items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => setActiveIndex(index)}
               aria-label={`Go to ${window.id} demo`}
               aria-pressed={index === activeIndex}

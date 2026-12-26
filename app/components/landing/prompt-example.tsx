@@ -1,6 +1,9 @@
-import { IconGitBranch, IconMessage } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconGitBranch,
+  IconMessage,
+} from '@tabler/icons-react';
 import { sdkExampleUrl } from '~/lib/marketing';
-import { AnimatedWrapper } from './animated-wrapper';
 
 const linkClass =
   'font-medium text-indigo-700 dark:text-indigo-300 underline underline-offset-4 hover:decoration-2';
@@ -21,19 +24,27 @@ const replies = [
 // This local illustration mirrors the public SDK example. Both versions are
 // in the static page and the native radio controls work without JavaScript.
 export const PromptExample = () => (
-  <section
-    id="example"
-    aria-labelledby="example-heading"
-    className="bg-muted/30 py-20 lg:py-28"
-  >
-    <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-8">
-      <AnimatedWrapper className="space-y-5">
-        <h2
+  <details className="group mt-8">
+    <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium text-indigo-700 hover:underline dark:text-indigo-300 [&::-webkit-details-marker]:hidden">
+      Try a prompt CMS example
+      <IconChevronDown
+        aria-hidden="true"
+        className="size-4 motion-safe:transition-transform group-open:rotate-180"
+      />
+    </summary>
+    {/* Keep the hash target inside the disclosure so browsers reveal it on arrival. */}
+    <section
+      id="example"
+      aria-labelledby="example-heading"
+      className="grid scroll-mt-20 gap-10 pt-8 lg:grid-cols-2 lg:items-center lg:gap-16"
+    >
+      <div className="space-y-5">
+        <h3
           id="example-heading"
-          className="text-balance text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl"
+          className="text-balance text-2xl font-bold tracking-tight sm:text-3xl"
         >
-          Your prompts don't belong in your codebase
-        </h2>
+          See how a support reply changes
+        </h3>
         <p className="text-lg leading-relaxed text-muted-foreground">
           A prompt CMS gives writers, product managers and developers a shared
           place to edit, test and publish the instructions an AI app uses.
@@ -70,7 +81,7 @@ export const PromptExample = () => (
             Move prompts out of code
           </a>
         </div>
-      </AnimatedWrapper>
+      </div>
 
       <figure className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xl shadow-indigo-500/5">
         <figcaption className="flex items-center gap-2 border-b px-5 py-4 font-semibold sm:px-7">
@@ -85,10 +96,10 @@ export const PromptExample = () => (
             “My delivery was due yesterday. What should I do?”
           </blockquote>
           <div className="space-y-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <h4 className="flex items-center gap-2 text-sm font-semibold">
               <IconGitBranch aria-hidden="true" className="size-4" />
               Proposed prompt change
-            </h3>
+            </h4>
             <p className="rounded-lg bg-muted/70 p-4 font-mono text-sm leading-relaxed">
               Apologise briefly for the delay.{' '}
               <ins className="bg-emerald-100 text-emerald-900 no-underline dark:bg-emerald-950 dark:text-emerald-200">
@@ -127,6 +138,6 @@ export const PromptExample = () => (
           </p>
         </div>
       </figure>
-    </div>
-  </section>
+    </section>
+  </details>
 );

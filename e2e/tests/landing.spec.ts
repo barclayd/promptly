@@ -12,7 +12,7 @@ test('landing page displays for unauthenticated users', async ({ page }) => {
   ).toBeVisible();
 
   // Should see the navigation (in header)
-  const nav = page.getByRole('navigation');
+  const nav = page.getByRole('banner');
   await expect(nav.getByRole('link', { name: 'Promptly' })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Start free' }).first(),
@@ -33,17 +33,29 @@ test('landing page displays for unauthenticated users', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: /everything you need/i }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Built for your whole team' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'What will your prompt cost?' }),
+  ).toBeVisible();
 });
 
 test('landing page navigation links work', async ({ page }) => {
   await page.goto('/');
 
   // Target the header navigation specifically
-  const nav = page.getByRole('navigation');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
 
   // Click on Features link in header nav
   await nav.getByRole('link', { name: 'Features' }).click();
   await expect(page).toHaveURL(/#features/);
+
+  await nav.getByRole('link', { name: 'Demo' }).click();
+  await expect(page).toHaveURL(/#demo/);
+  await expect(
+    nav.getByRole('link', { name: 'For Developers' }),
+  ).toHaveAttribute('href', 'https://docs.promptlycms.com');
 
   // Click on Pricing link
   await nav.getByRole('link', { name: 'Pricing' }).click();
@@ -73,6 +85,10 @@ test('pricing section displays three tiers', async ({ page }) => {
     page.getByRole('heading', { name: 'Enterprise', exact: true }),
   ).toBeVisible();
 
+  const pricing = page.locator('#pricing');
+  for (const price of ['$0', '$29', 'Custom']) {
+    await expect(pricing.getByText(price, { exact: true })).toBeVisible();
+  }
   await expect(
     page.getByRole('link', { name: 'Contact sales' }),
   ).toHaveAttribute('href', '/contact');
@@ -80,7 +96,6 @@ test('pricing section displays three tiers', async ({ page }) => {
 
 test('FAQ accordion expands and collapses', async ({ page }) => {
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
 
   // Scroll to FAQ section
   const faqSection = page.getByRole('heading', {
@@ -93,11 +108,24 @@ test('FAQ accordion expands and collapses', async ({ page }) => {
     /A prompt CMS stores AI prompts outside your codebase/,
   );
   await expect(question).toHaveText(/What is a prompt CMS/);
-  await expect(answer).toBeVisible();
-  await question.click();
   await expect(answer).toBeHidden();
   await question.click();
   await expect(answer).toBeVisible();
+  await question.click();
+  await expect(answer).toBeHidden();
+});
+
+test('a direct link opens the prompt example and lets readers compare releases', async ({
+  page,
+}) => {
+  await page.goto('/#example');
+  const example = page.locator('#example');
+  await expect(example).toBeInViewport();
+  await expect(example.getByText('Sample reply · v1.0.0')).toBeVisible();
+  await example.getByText('After publishing', { exact: true }).click();
+  await expect(example.getByText('Sample reply · v1.1.0')).toBeVisible();
+  await example.getByText('Before publishing', { exact: true }).click();
+  await expect(example.getByText('Sample reply · v1.0.0')).toBeVisible();
 });
 
 test('CTA buttons link to signup and login', async ({ page }) => {

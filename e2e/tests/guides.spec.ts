@@ -7,10 +7,7 @@ test('readers can find a guide and compare replies without signing in', async ({
   page,
 }) => {
   await page.goto('/');
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Guides' })
-    .click();
+  await page.getByRole('contentinfo').locator('a[href="/guides"]').click();
   await expect(page).toHaveURL(/\/guides$/);
   const main = page.getByRole('main');
   for (const href of guidePaths) {
@@ -24,6 +21,8 @@ test('readers can find a guide and compare replies without signing in', async ({
   ).toHaveAttribute('href', sdkExampleUrl);
   await main.getByRole('link', { name: 'Try the example' }).click();
   await expect(page).toHaveURL(/\/#example$/);
+  await expect(page.locator('#example')).toBeInViewport();
+  await expect(page.getByText('Sample reply · v1.0.0')).toBeVisible();
   await page
     .locator('#example label')
     .filter({ hasText: 'After publishing' })

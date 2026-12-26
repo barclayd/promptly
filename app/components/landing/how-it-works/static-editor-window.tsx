@@ -36,8 +36,10 @@ export const StaticEditorWindow = () => {
       bottomBar={
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <span>3 variables</span>
-          <span className="text-emerald-500">Saved ✓</span>
-          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px]">
+          <span className="text-emerald-700 dark:text-emerald-400">
+            Saved ✓
+          </span>
+          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px]">
             Claude Sonnet 4.6
           </span>
         </div>

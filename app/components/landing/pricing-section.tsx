@@ -22,7 +22,7 @@ export const PricingSection = () => {
           </p>
         </AnimatedWrapper>
 
-        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto items-start">
           {pricingTiers.map((tier, index) => (
             <AnimatedWrapper key={tier.name} delay={index * 100}>
               <PricingCard {...tier} />

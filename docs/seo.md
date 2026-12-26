@@ -39,3 +39,12 @@ Each attributed workspace counts once after seven complete days. Activation mean
 - **Day 90** — Compare complete cohorts, referenced URLs and earned mentions. Prioritise one change and record the next review date. Treat sparse data as inconclusive.
 
 Before adding public claims, verify plan limits against the subscription code and current checkout, release behaviour against the SDK example and security statements against the relevant implementation. Keep the source, verification date, owner and permission for any future testimonials, logos, adoption or uptime figures.
+
+### Homepage claims
+
+On 26 December 2026, Dan Barclay confirmed the accuracy of the following claims and approved them for publication on the homepage, using the original copy from `ec19094`.
+
+- The five-star rating and 122 teams
+- The 99.9% uptime SLA
+- The AnyVan, KeepFresh, AVB, myFridge and TripSplit names
+- The testimonials from Sarah D-G, Dan B and Hannah S
