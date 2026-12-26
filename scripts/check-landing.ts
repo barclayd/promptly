@@ -52,6 +52,55 @@ const checkInitialLayout = async (mobile: Page, path: string) => {
   assert.deepEqual(initial, complete, `Initial CSS shifts content at ${path}`);
 };
 
+// Keep the full CSS active and delay only Inter, isolating the font swap.
+const checkGuideFontSwap = async (desktop: Page) => {
+  const font = `${preview}/fonts/inter-latin.woff2`;
+  const gate = Promise.withResolvers<void>();
+  await desktop.route(font, async (route) => {
+    await gate.promise;
+    await route.fallback();
+  });
+  const example = desktop.locator('#read-the-version + div pre').first();
+  const top = () => example.evaluate((el) => el.getBoundingClientRect().top);
+  let before: number;
+  try {
+    await Promise.all([
+      desktop.waitForRequest(font),
+      desktop.goto('/guides/app-using-old-prompt', {
+        waitUntil: 'domcontentloaded',
+      }),
+    ]);
+    await expect(
+      desktop.locator('link[rel=stylesheet]').first(),
+    ).toHaveAttribute('media', 'all');
+    // Let the browser paint its chosen fallback before releasing Inter.
+    await desktop.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    before = await top();
+  } finally {
+    gate.resolve();
+  }
+  await desktop.waitForLoadState('load');
+  await desktop.evaluate(async () => {
+    await document.fonts.ready;
+    if (
+      !Array.from(document.fonts).some(
+        (face) => face.family === 'Inter' && face.status === 'loaded',
+      )
+    )
+      throw new Error('Inter did not load');
+  });
+  const after = await top();
+  assert(
+    Math.abs(after - before) <= 1,
+    `Inter moved the first code example from ${before}px to ${after}px`,
+  );
+};
+
 const get = async (path: string, status = 200) => {
   const response = await fetch(preview + path, { redirect: 'manual' });
   assert.equal(response.status, status, path);
@@ -83,14 +132,20 @@ try {
     baseURL: preview,
     viewport: { width: 390, height: 844 },
   });
+  const desktop = await browser.newPage({
+    baseURL: preview,
+    viewport: { width: 1350, height: 940 },
+  });
   // Keep the check independent of third-party image and video CDNs.
-  for (const page of [staticPage, mobile]) {
+  for (const page of [staticPage, mobile, desktop]) {
     await page.route('**/*', (route) =>
-      route.request().url().startsWith(preview)
+      new URL(route.request().url()).origin === preview
         ? route.continue()
         : route.abort(),
     );
   }
+  await checkGuideFontSwap(desktop);
+  await desktop.close();
   const errors: string[] = [];
   const titles = new Set<string>();
   const targets = new Set<string>();
