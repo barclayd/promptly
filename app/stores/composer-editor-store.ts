@@ -1,5 +1,6 @@
 import { temporal } from 'zundo';
 import { create } from 'zustand';
+import { shallow } from 'zustand/vanilla/shallow';
 import type { SchemaField } from '~/lib/schema-types';
 
 export type ComposerPromptOption = { id: string; name: string };
@@ -136,6 +137,7 @@ export const useComposerEditorStore = create<ComposerEditorStore>()(
           handleSet(state);
         }, 500),
       equality: (pastState, currentState) =>
+        shallow(pastState, currentState) ||
         JSON.stringify(pastState) === JSON.stringify(currentState),
     },
   ),
