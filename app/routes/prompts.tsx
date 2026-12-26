@@ -1,7 +1,13 @@
 import { IconFolderCode } from '@tabler/icons-react';
 import { ArrowUpRightIcon, PlusIcon } from 'lucide-react';
-import { Suspense } from 'react';
-import { Await, NavLink } from 'react-router';
+import { Suspense, useRef } from 'react';
+import {
+  Await,
+  NavLink,
+  type ShouldRevalidateFunctionArgs,
+  useLocation,
+  useSearchParams,
+} from 'react-router';
 import { CreatePromptDialog } from '~/components/create-prompt-dialog';
 import { Button } from '~/components/ui/button';
 import {
@@ -62,7 +68,41 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
   };
 };
 
+const PAGE_SIZE = 24;
+
+// Remember one client-side selection so Back can focus it once the cards mount.
+let lastOpened: { key: string; id: string } | undefined;
+
+// Expanding the list only reveals records the loader has already returned.
+export const shouldRevalidate = ({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) =>
+  !formMethod &&
+  currentUrl.pathname === nextUrl.pathname &&
+  currentUrl.searchParams.get('shown') !== nextUrl.searchParams.get('shown')
+    ? false
+    : defaultShouldRevalidate;
+
 export default function Prompts({ loaderData }: Route.ComponentProps) {
+  const { key } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const shown = params.get('shown');
+  const limit =
+    shown === 'all'
+      ? Infinity
+      : Math.max(PAGE_SIZE, Math.trunc(Number(shown)) || 0);
+  const focusId = useRef(lastOpened?.key === key ? lastOpened.id : null);
+
+  const expand = (count: number | 'all', firstNewId: string) => {
+    focusId.current = firstNewId;
+    const next = new URLSearchParams(params);
+    next.set('shown', String(count));
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+
   if (loaderData.folders.length === 0) {
     return (
       <div className="flex flex-1 flex-col">
@@ -140,8 +180,20 @@ export default function Prompts({ loaderData }: Route.ComponentProps) {
               <Await resolve={loaderData.prompts}>
                 {(promptsResult) => (
                   <div className="flex flex-wrap gap-4">
-                    {promptsResult.results?.map((prompt) => (
-                      <NavLink key={prompt.id} to={`/prompts/${prompt.id}`}>
+                    {promptsResult.results.slice(0, limit).map((prompt) => (
+                      <NavLink
+                        key={prompt.id}
+                        to={`/prompts/${prompt.id}`}
+                        onClick={() => {
+                          lastOpened = { key, id: prompt.id };
+                        }}
+                        ref={(link) => {
+                          if (link && prompt.id === focusId.current) {
+                            focusId.current = null;
+                            link.focus();
+                          }
+                        }}
+                      >
                         <Paper className="items-start">
                           <div className="flex flex-wrap text-pretty flex-col gap-y-2 p-4 w-full h-full">
                             <div className="flex flex-col gap-y-1 mb-8 select-none">
@@ -185,6 +237,34 @@ export default function Prompts({ loaderData }: Route.ComponentProps) {
                         </div>
                       </button>
                     </CreatePromptDialog>
+                    {limit < promptsResult.results.length && (
+                      <div className="flex w-full flex-wrap items-center gap-3 py-2">
+                        <span className="text-muted-foreground text-sm">
+                          {limit} of {promptsResult.results.length} prompts
+                        </span>
+                        {limit + PAGE_SIZE < promptsResult.results.length && (
+                          <Button
+                            variant="outline"
+                            onClick={() =>
+                              expand(
+                                limit + PAGE_SIZE,
+                                promptsResult.results[limit].id,
+                              )
+                            }
+                          >
+                            Show more
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          onClick={() =>
+                            expand('all', promptsResult.results[limit].id)
+                          }
+                        >
+                          Show all
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </Await>
