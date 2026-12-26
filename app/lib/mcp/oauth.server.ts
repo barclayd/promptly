@@ -23,7 +23,6 @@ import {
 } from './connections.server';
 import { assertMcpConnectionAudience } from './external-access.server';
 import type { ExternalMcpServer } from './external-config.server';
-import { handleMcpApi } from './protocol.server';
 import {
   isMcpRevocationRequest,
   withMcpRevocationKv,
@@ -36,7 +35,12 @@ const oauthOptions = (
   tokenEndpoint = false,
 ): OAuthProviderOptions<Env> => ({
   apiRoute: '/mcp',
-  apiHandler: { fetch: handleMcpApi },
+  apiHandler: {
+    fetch: async (request, bindings, ctx) => {
+      const { handleMcpApi } = await import('./protocol.server');
+      return handleMcpApi(request, bindings, ctx);
+    },
+  },
   defaultHandler: { fetch: () => new Response('Not found', { status: 404 }) },
   authorizeEndpoint: `${getMcpOrigin(env)}/oauth/authorize`,
   tokenEndpoint: `${getMcpOrigin(env)}/oauth/token`,

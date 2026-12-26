@@ -1,13 +1,18 @@
 import { cloudflareContext } from '~/context';
-import { handleExternalMcpBridge } from '~/lib/mcp/external.server';
 import type { Route } from './+types/mcp.external';
 
-export const action = ({ request, context, params }: Route.ActionArgs) =>
-  handleExternalMcpBridge(
+export const action = async ({
+  request,
+  context,
+  params,
+}: Route.ActionArgs) => {
+  const { handleExternalMcpBridge } = await import('~/lib/mcp/external.server');
+  return handleExternalMcpBridge(
     request,
     context.get(cloudflareContext).env,
     params.serverId,
   );
+};
 
 export const loader = () =>
   Response.json(

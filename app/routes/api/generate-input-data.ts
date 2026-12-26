@@ -1,9 +1,7 @@
-import { generateText, Output } from 'ai';
 import { data } from 'react-router';
 import { cloudflareContext, orgContext, sessionContext } from '~/context';
 import { buildZodSchema } from '~/lib/build-zod-schema';
 import { generateZodSchema } from '~/lib/generate-schema';
-import { resolveModelForOrg } from '~/lib/resolve-model.server';
 import type { SchemaField } from '~/lib/schema-types';
 import type { Route } from './+types/generate-input-data';
 
@@ -59,6 +57,10 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
       { status: 400 },
     );
   }
+
+  const { generateText, Output, resolveModelForOrg } = await import(
+    '~/lib/ai-runtime.server'
+  );
 
   // Use claude-haiku-4.5 as the default model for test data generation
   const modelId = 'claude-haiku-4.5';
