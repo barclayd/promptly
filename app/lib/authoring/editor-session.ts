@@ -38,6 +38,7 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
   let refreshError: string | null = null;
   let lastSavedAt: number | null = null;
   let refreshSequence = 0;
+  let refreshing = false;
   let remoteGeneration = 0;
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let unsubscribeStore: (() => void) | undefined;
@@ -322,6 +323,7 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
 
   const refresh = async () => {
     const sequence = ++refreshSequence;
+    refreshing = true;
     try {
       const url = new URL('/api/authoring/read', window.location.origin);
       url.searchParams.set('kind', initial.kind);
@@ -349,6 +351,8 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
           ? error.message
           : 'Unable to read the current document.';
       emit();
+    } finally {
+      if (sequence === refreshSequence) refreshing = false;
     }
   };
 
@@ -383,6 +387,16 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
     id: initial.id,
     kind: initial.kind,
     getSnapshot: () => snapshot,
+    canEvict: () =>
+      !bound &&
+      !listeners.size &&
+      !command &&
+      !refreshing &&
+      !snapshot.dirty &&
+      !snapshot.inFlight &&
+      !snapshot.queuedPublish &&
+      !snapshot.error &&
+      !snapshot.conflict,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
@@ -444,8 +458,21 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
 };
 
 export type BrowserEditorSession = ReturnType<typeof createEditorSession>;
+// Keep recent sessions for quick remounts. Unresolved edits can exceed this limit.
+const RECENT_SESSION_LIMIT = 8;
 const sessions = new Map<string, BrowserEditorSession>();
 const activeSessions = new Map<string, BrowserEditorSession>();
+
+let trimScheduled = false;
+const trimSessions = () => {
+  trimScheduled = false;
+  let remaining = sessions.size;
+  for (const [key, session] of sessions) {
+    if (remaining-- <= RECENT_SESSION_LIMIT) break;
+    if (session.canEvict()) sessions.delete(key);
+  }
+};
+
 let unloadListenerInstalled = false;
 const installUnloadListener = () => {
   if (unloadListenerInstalled) return;
@@ -469,10 +496,14 @@ export const getBrowserEditorSession = (
   if (typeof window === 'undefined') return createEditorSession(document);
   installUnloadListener();
   const key = `${document.userId}:${document.organizationId}:${document.kind}:${document.id}`;
-  let session = sessions.get(key);
-  if (!session) {
-    session = createEditorSession(document);
-    sessions.set(key, session);
+  const session = sessions.get(key) ?? createEditorSession(document);
+  // Map iteration follows insertion order. Let the current render finish
+  // attaching editors and subscriptions before dropping older sessions.
+  sessions.delete(key);
+  sessions.set(key, session);
+  if (sessions.size > RECENT_SESSION_LIMIT && !trimScheduled) {
+    trimScheduled = true;
+    queueMicrotask(trimSessions);
   }
   return session;
 };
