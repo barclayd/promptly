@@ -5,23 +5,43 @@
 import assert from 'node:assert/strict';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import Beasties from 'beasties';
+import Beasties, { type Options } from 'beasties';
 import { marketingOrigin, marketingPaths } from '../app/lib/marketing';
 
 // Never fetch live Pages HTML (already processed) or Vite's HMR client.
 const source = 'http://localhost:8787';
 const output = 'build/landing-pages';
-const beasties = new Beasties({
+const criticalCssOptions = {
   path: 'build/client',
   preload: 'media',
   fonts: false,
   logLevel: 'warn',
+} satisfies Options;
+const homepageCss = new Beasties(criticalCssOptions);
+const contentCss = new Beasties({
+  ...criticalCssOptions,
+  // Beasties misses these Tailwind selectors for buttons, spacing and prose.
+  allowRules: [
+    /:has\(>svg\)/,
+    /&_svg/,
+    /\.space-y-(?:2|3|4|5|12)>/,
+    /\.divide-y>/,
+    /&_(?:a|code|h2|p_a|li|ul|ol|pre|p_code|strong|blockquote)\\\]/,
+  ],
 });
 
 // Beasties cannot resolve the Inter family through the Tailwind font variable.
-// Keep Inter in the critical CSS even on the homepage, which skips the preload.
-const fontFace =
-  '@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:optional;src:url("/fonts/inter-latin.woff2") format("woff2")}';
+// Keep the homepage's optional font and match app.css on the other pages.
+const fontFace = (display: 'optional' | 'swap') =>
+  `@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:${display};src:url("/fonts/inter-latin.woff2") format("woff2")}`;
+
+// Keep mailto links usable without Cloudflare's email decoder or JavaScript.
+const emailLinks = new HTMLRewriter().on('a[href^="mailto:"]', {
+  element: (link) => {
+    link.before('<!--email_off-->', { html: true });
+    link.after('<!--/email_off-->', { html: true });
+  },
+});
 
 // Whitespace between injected head tags creates an extra text node that
 // makes React abandon hydration. Keep both hints adjacent.
@@ -30,7 +50,9 @@ const hints = [
   '<link rel="dns-prefetch" href="https://images.keepfre.sh">',
 ].join('');
 
-const optimise = async (html: string) => {
+const optimise = async (html: string, path: string) => {
+  const isHomepage = path === '/';
+  const beasties = isHomepage ? homepageCss : contentCss;
   // Include the dark palette when extracting CSS. Copy back only the head,
   // so remix-themes sees the original class and React gets its exact SSR body.
   const processed = await beasties.process(
@@ -41,7 +63,7 @@ const optimise = async (html: string) => {
 
   const optimisedHead = head
     .replace('<link ', `${hints}<link `)
-    .replace('<style>', `<style>${fontFace}`)
+    .replace('<style>', `<style>${fontFace(isHomepage ? 'optional' : 'swap')}`)
     // Defer secondary chunks until hydration.
     .replace(
       /<link rel="modulepreload" href="\/assets\/([^"]+)"[^>]*>/g,
@@ -55,13 +77,14 @@ const optimise = async (html: string) => {
 
   // Static Pages has no React Router /__manifest endpoint. Links between
   // public pages navigate to their own documents.
-  return html
+  const page = html
     .replace(/<head>.*?<\/head>/s, () => optimisedHead)
     .replace(
       /"routeDiscovery":\{"mode":"lazy"[^}]*\}/,
       '"routeDiscovery":{"mode":"initial"}',
     )
     .replace(/ data-discover="true"/g, '');
+  return emailLinks.transform(new Response(page)).text();
 };
 
 const render = async (path: string) => {
@@ -84,7 +107,7 @@ const render = async (path: string) => {
   // Pages serves /contact.html at /contact and /contact/index.html at /contact/.
   const filename = path === '/' ? '/index.html' : `${path}.html`;
   await mkdir(dirname(output + filename), { recursive: true });
-  await writeFile(output + filename, await optimise(html));
+  await writeFile(output + filename, await optimise(html, path));
   console.log(`Rendered ${path}`);
 };
 

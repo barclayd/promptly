@@ -4,13 +4,13 @@
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
-# Keep public mailto links usable without Cloudflare's email decoding script.
+# The export protects individual email links so these pages can be compressed.
 /contact
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Cache-Control: public, max-age=0, must-revalidate
 /security
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Cache-Control: public, max-age=0, must-revalidate
 /privacy
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Cache-Control: public, max-age=0, must-revalidate
 
 # Fingerprinted assets (JS, CSS) - cache aggressively (1 year)
 /assets/*
