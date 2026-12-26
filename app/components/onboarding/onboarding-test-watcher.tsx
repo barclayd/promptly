@@ -1,8 +1,6 @@
 'use client';
 
-import { useNextStep } from 'nextstepjs';
 import { useEffect, useRef } from 'react';
-import { ONBOARDING_TOUR_NAME } from '~/lib/onboarding-steps';
 import { useOnboardingStore } from '~/stores/onboarding-store';
 
 interface OnboardingTestWatcherProps {
@@ -14,14 +12,12 @@ export const OnboardingTestWatcher = ({
   isComplete,
   isStreaming,
 }: OnboardingTestWatcherProps) => {
-  const { currentStep, currentTour, setCurrentStep, isNextStepVisible } =
-    useNextStep();
-  const isActive = useOnboardingStore((s) => s.isActive);
+  const tour = useOnboardingStore((s) => s.tour);
   const hasAdvanced = useRef(false);
 
   useEffect(() => {
-    if (!isActive || !isNextStepVisible || currentTour !== ONBOARDING_TOUR_NAME)
-      return;
+    if (!tour) return;
+    const { currentStep, setCurrentStep } = tour;
     if (currentStep !== 6 && currentStep !== 7) {
       hasAdvanced.current = false;
       return;
@@ -38,15 +34,6 @@ export const OnboardingTestWatcher = ({
       }, 2500);
       return () => clearTimeout(timer);
     }
-  }, [
-    isActive,
-    isNextStepVisible,
-    currentTour,
-    currentStep,
-    isComplete,
-    isStreaming,
-    setCurrentStep,
-  ]);
-
+  }, [tour, isComplete, isStreaming]);
   return null;
 };

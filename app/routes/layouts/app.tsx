@@ -7,11 +7,6 @@ import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar';
 import { useInterstitials } from '~/hooks/use-interstitials';
 import { useOnboardingTour } from '~/hooks/use-onboarding-tour';
 
-/**
- * Inner layout that consumes context from the providers above.
- * useStartOnboarding requires NextStepProvider (from OnboardingProvider),
- * so it must be rendered as a child of OnboardingProvider.
- */
 const AppLayoutInner = () => {
   const { banners, overlay, overlayOpen, setOverlayOpen } = useInterstitials();
 
