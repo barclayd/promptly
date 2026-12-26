@@ -4,7 +4,7 @@ import { generateZodSchema } from '~/lib/generate-schema';
 import type { SchemaField } from '~/lib/schema-types';
 
 const CodeBlock = lazy(() =>
-  import('~/components/ui/code-block').then((m) => ({
+  import('~/components/ui/code-block.client').then((m) => ({
     default: m.CodeBlock,
   })),
 );
