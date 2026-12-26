@@ -35,15 +35,20 @@ const contentCss = new Beasties({
 const fontFace = (display: 'optional' | 'swap') =>
   `@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:${display};src:url("/fonts/inter-latin.woff2") format("woff2")}`;
 
+// Firefox can skip the local face while Inter loads.
+const guideFontFamily =
+  'font-family:Inter,InterFallback,Geneva,Verdana,"DejaVu Sans",var(--font-sans)';
+
 // At 107.4%, the local fonts match this guide's desktop line breaks.
 // Divide Inter's ascent (1984) and descent (494) by 2048 units/em and 1.074.
 // Keep headings on their existing fallback to avoid shifts in WebKit.
 const troubleshootingFallback = [
   '@font-face{font-family:InterFallback;src:local(Arial),local("Liberation Sans");',
   'size-adjust:107.4%;ascent-override:90.2%;descent-override:22.46%;line-gap-override:0%}',
-  // Firefox can skip the local face while Inter loads.
-  '@media(min-width:64rem){article section p,article aside nav{',
-  'font-family:Inter,InterFallback,Geneva,Verdana,"DejaVu Sans",var(--font-sans)}}',
+  // The text column reaches 42rem at 64rem. The sidebar keeps resizing
+  // until the container reaches max-w-6xl (72rem).
+  `@media(min-width:64rem){article section p{${guideFontFamily}}}`,
+  `@media(min-width:72rem){article aside nav{${guideFontFamily}}}`,
 ].join('');
 
 // Keep mailto links usable without Cloudflare's email decoder or JavaScript.
