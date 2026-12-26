@@ -59,12 +59,12 @@ export const SignUpForm = ({
   ...props
 }: SignUpFormProps) => {
   const errors = fetcher.data?.errors;
-  const isSubmitting = fetcher.state === 'submitting';
+  const isSubmitting = fetcher.state !== 'idle';
   const isInvite = !!invitation;
   const returnTo = invitation ? `/invite/${invitation.id}` : redirectTo;
 
   useEffect(() => {
-    if (errors && Object.keys(errors).length > 0) {
+    if (errors && !errors.form && Object.keys(errors).length > 0) {
       toast.error('Please fix the errors below');
     }
   }, [errors]);
@@ -121,6 +121,7 @@ export const SignUpForm = ({
                 <Input
                   id="name"
                   name="name"
+                  autoComplete="name"
                   type="text"
                   placeholder="Johnny Appleseed"
                   required
@@ -137,6 +138,7 @@ export const SignUpForm = ({
                       id="email"
                       name="email"
                       type="email"
+                      autoComplete="username"
                       value={invitation.email}
                       readOnly
                       className="bg-muted/50 text-muted-foreground pr-10 cursor-not-allowed"
@@ -150,6 +152,7 @@ export const SignUpForm = ({
                     id="email"
                     name="email"
                     type="email"
+                    autoComplete="username"
                     placeholder="m@example.com"
                     required
                   />
@@ -172,6 +175,7 @@ export const SignUpForm = ({
                       id="password"
                       name="password"
                       type="password"
+                      autoComplete="new-password"
                       required
                     />
                     {errors?.password && (
@@ -188,6 +192,7 @@ export const SignUpForm = ({
                       id="confirmPassword"
                       name="confirmPassword"
                       type="password"
+                      autoComplete="new-password"
                       required
                     />
                     {errors?.confirmPassword && (
@@ -201,6 +206,11 @@ export const SignUpForm = ({
                   Must be at least 8 characters long.
                 </FieldDescription>
               </Field>
+              {errors?.form && (
+                <p role="alert" className="text-destructive text-sm">
+                  {errors.form[0]}
+                </p>
+              )}
               <Field>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting
@@ -217,6 +227,7 @@ export const SignUpForm = ({
                 <Button
                   variant="outline"
                   type="submit"
+                  disabled={isSubmitting}
                   form="social-apple"
                   className="w-full"
                 >
@@ -235,6 +246,7 @@ export const SignUpForm = ({
                 <Button
                   variant="outline"
                   type="submit"
+                  disabled={isSubmitting}
                   form="social-google"
                   className="w-full"
                 >
@@ -253,6 +265,7 @@ export const SignUpForm = ({
                 <Button
                   variant="outline"
                   type="submit"
+                  disabled={isSubmitting}
                   form="social-github"
                   className="w-full"
                 >

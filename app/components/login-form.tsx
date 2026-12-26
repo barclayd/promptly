@@ -17,6 +17,7 @@ import { cn } from '~/lib/utils';
 
 type ActionData = {
   errors: {
+    form?: string[];
     email?: string[];
     password?: string[];
   };
@@ -36,14 +37,14 @@ export const LoginForm = ({
   ...props
 }: LoginFormProps) => {
   const errors = fetcher.data?.errors;
-  const isSubmitting = fetcher.state === 'submitting';
+  const isSubmitting = fetcher.state !== 'idle';
   const isMcpConnection =
     !!redirectTo &&
     isValidRedirectPath(redirectTo) &&
     redirectTo.split('?')[0] === '/oauth/authorize';
 
   useEffect(() => {
-    if (errors && Object.keys(errors).length > 0) {
+    if (errors && !errors.form && Object.keys(errors).length > 0) {
       toast.error('Please fix the errors below');
     }
   }, [errors]);
@@ -98,6 +99,7 @@ export const LoginForm = ({
                   id="email"
                   name="email"
                   type="email"
+                  autoComplete="username"
                   placeholder="user@promptlycms.com"
                   required
                 />
@@ -108,20 +110,35 @@ export const LoginForm = ({
               <Field>
                 <div className="flex items-center">
                   <FieldLabel htmlFor="password">Password</FieldLabel>
-                  <button
-                    type="button"
+                  <NavLink
+                    to={
+                      redirectTo
+                        ? `/login?mode=forgot&redirectTo=${encodeURIComponent(redirectTo)}`
+                        : '/login?mode=forgot'
+                    }
                     className="ml-auto text-sm underline-offset-2 hover:underline"
                   >
                     Forgot your password?
-                  </button>
+                  </NavLink>
                 </div>
-                <Input id="password" name="password" type="password" required />
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
                 {errors?.password && (
                   <p className="text-destructive text-sm">
                     {errors.password[0]}
                   </p>
                 )}
               </Field>
+              {errors?.form && (
+                <p role="alert" className="text-destructive text-sm">
+                  {errors.form[0]}
+                </p>
+              )}
               <Field>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? 'Logging in...' : 'Login'}
@@ -134,6 +151,7 @@ export const LoginForm = ({
                 <Button
                   variant="outline"
                   type="submit"
+                  disabled={isSubmitting}
                   form="social-apple"
                   className="w-full"
                 >
@@ -152,6 +170,7 @@ export const LoginForm = ({
                 <Button
                   variant="outline"
                   type="submit"
+                  disabled={isSubmitting}
                   form="social-google"
                   className="w-full"
                 >
@@ -170,6 +189,7 @@ export const LoginForm = ({
                 <Button
                   variant="outline"
                   type="submit"
+                  disabled={isSubmitting}
                   form="social-github"
                   className="w-full"
                 >

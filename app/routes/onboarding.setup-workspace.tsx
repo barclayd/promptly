@@ -4,10 +4,12 @@ import { cloudflareContext } from '~/context';
 import { recordWorkspaceEntry } from '~/lib/acquisition.server';
 import { getAuth } from '~/lib/auth.server';
 import { pendingInvitations } from '~/lib/invitations.server';
+import { getRedirectTarget } from '~/lib/redirect';
 import type { Route } from './+types/onboarding.setup-workspace';
 
-export const loader = async ({ request, context }: Route.LoaderArgs) => {
+export const loader = async ({ request, context, url }: Route.LoaderArgs) => {
   const auth = getAuth(context);
+  const target = getRedirectTarget(url.searchParams.get('redirectTo'));
 
   // Check if user is authenticated
   const session = await auth.api.getSession({
@@ -24,8 +26,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   });
 
   if (orgs && orgs.length > 0) {
-    // User already has an org, redirect to home
-    return redirect('/dashboard');
+    return redirect(target);
   }
 
   const [invite] = await pendingInvitations(
@@ -54,7 +55,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
       session.user.id,
       org.id,
     );
-  return redirect('/dashboard');
+  return redirect(target);
 };
 
 const SetupWorkspace = () => (

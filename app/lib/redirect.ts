@@ -16,6 +16,8 @@ export const isValidRedirectPath = (path: string): boolean => {
     return (
       url.origin === origin &&
       !pathname.startsWith('//') &&
+      // Authentication and resource actions cannot resume a browser visit.
+      !/^\/(?:api|auth|login|logout|sign-up)(?:\/|$)/i.test(pathname) &&
       !INVALID_REDIRECT_CHARACTERS.test(pathname)
     );
   } catch {
