@@ -18,6 +18,7 @@ import {
   ItemTitle,
 } from '~/components/ui/item';
 import type { ExternalMcpServerListItem } from '~/lib/mcp/external-servers.server';
+import { formatSettingsDate } from '~/lib/settings-date';
 import type { McpPermission, McpScope } from '~/lib/validations/mcp';
 
 export type McpSettingsConnection = {
@@ -52,16 +53,6 @@ const permissionLabels: Record<McpPermission, string> = {
   read: 'Read only',
   edit: 'Create and edit drafts',
   publish: 'Create, edit, and publish',
-};
-
-const formatDate = (timestamp: number | null): string => {
-  if (timestamp === null) return 'Not used yet';
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(timestamp);
 };
 
 const McpConnection = ({
@@ -114,16 +105,20 @@ const McpConnection = ({
           <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
             <div className="flex gap-1">
               <dt>{isAwaitingClient ? 'Approved' : 'Connected'}</dt>
-              <dd>{formatDate(connection.createdAt)}</dd>
+              <dd>{formatSettingsDate(connection.createdAt)}</dd>
             </div>
             <div className="flex gap-1">
               <dt>Last used</dt>
-              <dd>{formatDate(connection.lastUsedAt)}</dd>
+              <dd>
+                {connection.lastUsedAt === null
+                  ? 'Not used yet'
+                  : formatSettingsDate(connection.lastUsedAt)}
+              </dd>
             </div>
-            {isRevoked && (
+            {connection.revokedAt !== null && (
               <div className="flex gap-1">
                 <dt>Revoked</dt>
-                <dd>{formatDate(connection.revokedAt)}</dd>
+                <dd>{formatSettingsDate(connection.revokedAt)}</dd>
               </div>
             )}
           </dl>
@@ -265,7 +260,7 @@ const McpClientGuides = ({
             {client.name}
           </summary>
           <div className="mt-3 space-y-3">
-            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            <p className="max-w-2xl wrap-anywhere text-sm leading-relaxed text-muted-foreground">
               {client.steps}
             </p>
             {client.code && (
