@@ -23,8 +23,8 @@ const emailSubjects = new Map([
 
 // Toggle the already loaded sheet to isolate the inline CSS without racing
 // hydration, network requests or font downloads.
-const checkInitialLayout = async (mobile: Page, path: string) => {
-  const [initial, complete] = await mobile.evaluate(async () => {
+const checkInitialLayout = async (page: Page, path: string) => {
+  const [initial, complete] = await page.evaluate(async (homepage) => {
     const sheets = Array.from(document.styleSheets).filter(
       (sheet) =>
         sheet.href &&
@@ -32,23 +32,31 @@ const checkInitialLayout = async (mobile: Page, path: string) => {
         matchMedia(sheet.media.mediaText || 'all').matches,
     );
     if (!sheets.length) throw new Error('Missing full stylesheet');
+    const selector = homepage
+      ? 'main > section:first-child :is(h1, [data-slot=badge], img, a, a svg, button)'
+      : 'main, main :is(header, h1, h2, p, li, pre, figure, img, aside, a, ul)';
+    const freeze = document.createElement('style');
+    if (homepage) {
+      // Measure the SSR hero without interpolating between button sizes.
+      freeze.textContent =
+        'main > section:first-child * { animation: none !important; transition: none !important }';
+      document.head.append(freeze);
+    }
     const measure = async (disabled: boolean) => {
       for (const sheet of sheets) sheet.disabled = disabled;
       if (!(await document.fonts.load('16px Inter')).length)
         throw new Error('Missing Inter');
       await document.fonts.ready;
-      return Array.from(
-        document.querySelectorAll(
-          'main, main :is(header, h1, h2, p, li, pre, figure, img, aside, a, ul)',
-        ),
-        (element) => {
-          const { x, y, width, height } = element.getBoundingClientRect();
-          return [element.tagName, ...[x, y, width, height].map(Math.round)];
-        },
-      );
+      return Array.from(document.querySelectorAll(selector), (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [element.tagName, ...[x, y, width, height].map(Math.round)];
+      });
     };
-    return [await measure(true), await measure(false)];
-  });
+    const positions = [await measure(true), await measure(false)];
+    freeze.remove();
+    return positions;
+  }, path === '/');
+  assert(initial.length, `Missing layout targets at ${path}`);
   assert.deepEqual(initial, complete, `Initial CSS shifts content at ${path}`);
 };
 
@@ -229,6 +237,7 @@ try {
     }
 
     if (path === '/') {
+      await checkInitialLayout(staticPage, path);
       const reel = staticPage.locator('#demo video');
       await expect(reel).toHaveAttribute('loading', 'lazy');
       await expect(reel).toHaveAttribute('preload', 'none');

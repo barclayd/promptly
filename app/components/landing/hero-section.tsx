@@ -8,7 +8,7 @@ import { SocialProofBadge } from './social-proof-badge';
 
 export const HeroSection = () => {
   return (
-    <section className="relative min-h-screen flex items-center pt-12 sm:pt-16 overflow-hidden">
+    <section className="relative min-h-screen flex pt-12 sm:pt-16 overflow-hidden">
       {/* Background gradient mesh */}
       <div
         className="absolute inset-0 -z-10 overflow-hidden pointer-events-none"
@@ -30,7 +30,8 @@ export const HeroSection = () => {
         }}
       />
 
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-32">
+      {/* Centre content inside the stretched wrapper to keep it stable as HTML streams in. */}
+      <div className="mx-auto w-full max-w-7xl flex flex-col justify-center px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-32">
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           {/* Left: Copy */}
           <div className="flex flex-col gap-5 sm:gap-8">
