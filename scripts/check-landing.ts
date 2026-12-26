@@ -6,7 +6,7 @@
  * bun run scripts/check-landing.ts
  */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { chromium, expect, type Page } from '@playwright/test';
 import {
   guidePaths,
@@ -15,11 +15,60 @@ import {
 } from '../app/lib/marketing';
 
 const preview = 'http://localhost:8788';
+const publicFont = /\/fonts\/inter-public-[a-f0-9]+\.woff2$/;
+const fullFont = '/fonts/inter-latin.woff2';
 const emailSubjects = new Map([
   ['/contact', ['sales enquiry', 'support']],
   ['/security', ['security report']],
   ['/privacy', ['privacy enquiry']],
 ]);
+
+// Resolve the current build's fingerprints so stale URLs fail the check too.
+const output = 'build/landing-pages';
+const assets = await readdir(`${output}/assets`);
+const asset = (pattern: RegExp) => {
+  const name = assets.find((name) => pattern.test(name));
+  assert(name, `Missing exported asset matching ${pattern}`);
+  return `/assets/${name}`;
+};
+const stylesheet = asset(/^root-[a-f0-9]{10}\.css$/);
+const homepageHints = [
+  asset(/^(framework|react-dom)-.+\.js$/),
+  asset(/^navigation-.+\.js$/),
+  asset(/^tabs-.+\.js$/),
+].sort();
+const appCss = (await readdir('build/client/assets')).find((name) =>
+  /^root-.+\.css$/.test(name),
+);
+assert(appCss, 'Missing app stylesheet');
+const subset = (await readdir(`${output}/fonts`))
+  .map((name) => `/fonts/${name}`)
+  .find((url) => publicFont.test(url));
+assert(subset, 'Missing fingerprinted public Inter font');
+for (const [small, full] of [
+  [stylesheet, `build/client/assets/${appCss}`],
+  [subset, output + fullFont],
+]) {
+  assert(
+    (await stat(output + small)).size < (await stat(full)).size,
+    `${small} should be smaller than ${full}`,
+  );
+}
+
+const checkModuleHints = async (page: Page, path: string) => {
+  const hints = await page
+    .locator('link[rel=modulepreload]')
+    .evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href') ?? ''),
+    );
+  const additional = hints.filter(
+    (href) =>
+      !/^\/assets\/(entry\.client|jsx-runtime|root|landing|marketing|guides|chunk)-/.test(
+        href,
+      ),
+  );
+  assert.deepEqual(additional.sort(), path === '/' ? homepageHints : [], path);
+};
 
 // Toggle the already loaded sheet to isolate the inline CSS without racing
 // hydration, network requests or font downloads.
@@ -62,9 +111,8 @@ const checkInitialLayout = async (page: Page, path: string) => {
 
 // Keep the full CSS active and delay only Inter, isolating the font swap.
 const checkGuideFontSwap = async (desktop: Page) => {
-  const font = `${preview}/fonts/inter-latin.woff2`;
   const gate = Promise.withResolvers<void>();
-  await desktop.route(font, async (route) => {
+  await desktop.route(publicFont, async (route) => {
     await gate.promise;
     await route.fallback();
   });
@@ -78,7 +126,7 @@ const checkGuideFontSwap = async (desktop: Page) => {
   let before: [number, number];
   try {
     await Promise.all([
-      desktop.waitForRequest(font),
+      desktop.waitForRequest(publicFont),
       desktop.goto('/guides/app-using-old-prompt', {
         waitUntil: 'domcontentloaded',
       }),
@@ -165,6 +213,13 @@ try {
   const titles = new Set<string>();
   const targets = new Set<string>();
   const links = new Set<string>();
+  // Routing disables the browser cache. Each full navigation should request
+  // the same public stylesheet and font once, including during hydration.
+  const requests: string[] = [];
+  mobile.on('request', (request) => {
+    if (['stylesheet', 'font'].includes(request.resourceType()))
+      requests.push(new URL(request.url()).pathname);
+  });
   mobile.on('pageerror', (error) => errors.push(error.message));
   mobile.on('response', (response) => {
     if (response.url().startsWith(preview) && response.status() >= 400) {
@@ -180,6 +235,7 @@ try {
     assert(response, path);
     assert.equal(response.status(), 200, path);
     assert.equal(staticPage.url(), preview + path);
+    await checkModuleHints(staticPage, path);
     const mailto = emailSubjects
       .get(path)
       ?.map(
@@ -193,7 +249,7 @@ try {
         path,
       );
       // Cloudflare can strip the guards in transit. Inspect the export itself.
-      const html = await readFile(`build/landing-pages${filename}`, 'utf8');
+      const html = await readFile(output + filename, 'utf8');
       const guarded = html.matchAll(
         /<!--email_off-->\s*<a\b[^>]*href="(mailto:[^"]+)"[^>]*>.*?<\/a>\s*<!--\/email_off-->/gs,
       );
@@ -315,6 +371,7 @@ try {
     }
 
     // Trigger the menu to verify that the exported scripts actually hydrate.
+    requests.length = 0;
     await mobile.goto(path);
     await expect(mobile).toHaveTitle(title);
     if (path !== '/') await checkInitialLayout(mobile, path);
@@ -366,10 +423,25 @@ try {
     await expect(
       mobile.getByRole('dialog', { name: 'Mobile navigation menu' }),
     ).toBeVisible();
+    await mobile.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    assert.deepEqual(
+      requests.sort(),
+      [stylesheet, subset],
+      `Unexpected CSS or font requests on ${path}`,
+    );
     for (const page of [staticPage, mobile]) {
       await expect(page.locator('link[rel=preload][as=font]')).toHaveCount(0);
+      const inline = (await page.locator('head style').allTextContents()).join(
+        '',
+      );
+      assert(
+        inline.includes(subset),
+        `Missing public Inter in the inline CSS on ${path}`,
+      );
       assert.match(
-        (await page.locator('head style').allTextContents()).join(''),
+        inline,
         /@font-face\s*\{[^}]*font-family:\s*Inter\b[^}]*\/fonts\/inter-latin\.woff2/,
       );
       if (mailto) {
@@ -394,6 +466,22 @@ try {
     );
     console.log(`Checked ${path}`);
   }
+  // The public subset changes with the copy. Pick a glyph from its fallback.
+  const styles = await mobile.locator('head style').allTextContents();
+  const fallback = styles
+    .join('')
+    .match(/@font-face\s*\{[^}]*\}/g)
+    ?.find((face) => face.includes(fullFont));
+  const codePoint = fallback?.match(/U\+([0-9a-f]+)/i)?.[1];
+  assert(codePoint, 'Missing Inter fallback range');
+  requests.length = 0;
+  const loaded = await mobile.evaluate(
+    async (glyph) => (await document.fonts.load('16px Inter', glyph)).length,
+    String.fromCodePoint(Number.parseInt(codePoint, 16)),
+  );
+  assert(loaded, 'Missing Inter fallback glyph');
+  assert.deepEqual(requests, [fullFont]);
+
   for (const link of links)
     assert(targets.has(link), `Broken internal link: ${link}`);
 } finally {
