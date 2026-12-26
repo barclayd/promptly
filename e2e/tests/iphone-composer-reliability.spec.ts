@@ -63,6 +63,9 @@ test('phone composer keeps formatting, picker search and draft focus through rot
       page.locator('header').getByRole('button', { name: 'Toggle sidebar' }),
     ).toBeInViewport();
     const editor = page.locator('.composer-editor .tiptap');
+    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+      await expect(editor).toHaveCSS('font-size', '16px');
+    }
     await editor.fill('Draft before rotation');
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(page.locator('[data-separator]')).toBeVisible();
