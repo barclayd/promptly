@@ -153,6 +153,14 @@ test('a dropped presence connection backs off and refreshes the editor on reconn
     // First backoff is 3s with ±50% jitter.
     expect(sockets[1].openedAt - droppedAt).toBeGreaterThanOrEqual(1500);
     await expect(system).toHaveValue('Missed revision');
+
+    // Only a network recovery signal can bring the next retry forward.
+    await sockets[1].socket.close();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('online'));
+    });
+    await expect.poll(() => sockets.length, { timeout: 1200 }).toBe(3);
   } finally {
     await removeDocument(page, 'prompt', id);
   }

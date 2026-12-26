@@ -134,11 +134,8 @@ const stateByPromptId = new Map<string, PresenceState>();
 const socketByPromptId = new Map<string, WebSocket>();
 const subscribersByPromptId = new Map<string, Set<() => void>>();
 const eventCallbacksByPromptId = new Map<string, Set<PresenceEventCallbacks>>();
-const reconnectTimeoutByPromptId = new Map<
-  string,
-  ReturnType<typeof setTimeout>
->();
-const retryCountByPromptId = new Map<string, number>();
+type Retry = { count: number; resumed: boolean; cancel?: () => void };
+const retryByPromptId = new Map<string, Retry>();
 
 // Exponential backoff with 50% jitter: prevents reconnection storms after deploys
 const getRetryDelay = (retryCount: number): number => {
@@ -396,7 +393,7 @@ const connect = (promptId: string): void => {
   if (
     !subscribersByPromptId.has(promptId) ||
     socketByPromptId.has(promptId) ||
-    reconnectTimeoutByPromptId.has(promptId)
+    retryByPromptId.get(promptId)?.cancel
   )
     return;
 
@@ -412,7 +409,7 @@ const connect = (promptId: string): void => {
     updateState(promptId, { isConnected: true, error: null });
     fireEventCallbacks(promptId, 'connected', null);
     // Reset retry count on successful connection
-    retryCountByPromptId.delete(promptId);
+    retryByPromptId.delete(promptId);
 
     // Send init message to request current presence list
     // This follows the Cloudflare best practice of client-initiated data exchange
@@ -470,15 +467,29 @@ const connect = (promptId: string): void => {
     // Reconnect if there are still subscribers (with exponential backoff)
     const subscribers = subscribersByPromptId.get(promptId);
     if (subscribers && subscribers.size > 0) {
-      const retryCount = retryCountByPromptId.get(promptId) ?? 0;
-      const delay = getRetryDelay(retryCount);
-      retryCountByPromptId.set(promptId, retryCount + 1);
-
-      const timeout = setTimeout(() => {
-        reconnectTimeoutByPromptId.delete(promptId);
+      const retry: Retry = retryByPromptId.get(promptId) ?? {
+        count: 0,
+        resumed: false,
+      };
+      const reconnect = () => {
+        retry.cancel?.();
         connect(promptId);
-      }, delay);
-      reconnectTimeoutByPromptId.set(promptId, timeout);
+      };
+      // An online signal can shorten one wait per outage. A failed handshake
+      // still backs off, even if the network keeps flapping.
+      const resume = () => {
+        retry.resumed = true;
+        reconnect();
+      };
+      const timeout = setTimeout(reconnect, getRetryDelay(retry.count));
+      retry.count++;
+      if (!retry.resumed) window.addEventListener('online', resume);
+      retry.cancel = () => {
+        clearTimeout(timeout);
+        window.removeEventListener('online', resume);
+        retry.cancel = undefined;
+      };
+      retryByPromptId.set(promptId, retry);
     }
     updateState(promptId, { isConnected: false });
   };
@@ -518,13 +529,8 @@ const disconnect = (promptId: string): void => {
       socket.close();
     }
 
-    const reconnectTimeout = reconnectTimeoutByPromptId.get(promptId);
-    if (reconnectTimeout) {
-      clearTimeout(reconnectTimeout);
-      reconnectTimeoutByPromptId.delete(promptId);
-    }
-
-    retryCountByPromptId.delete(promptId);
+    retryByPromptId.get(promptId)?.cancel?.();
+    retryByPromptId.delete(promptId);
     stateByPromptId.delete(promptId);
 
     // Clean up throttle timers and cached values
