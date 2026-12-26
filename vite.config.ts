@@ -48,6 +48,7 @@ export default defineConfig(() => ({
     tsconfigPaths: true,
   },
   environments: {
+    ssr: { build: { minify: true } },
     client: {
       optimizeDeps: { entries: ['app/components/**/*.tsx'] },
       build: {
