@@ -688,7 +688,7 @@ export default function PromptDetail({ loaderData }: Route.ComponentProps) {
       <div className="@container/main flex flex-1 flex-col gap-2">
         <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
           {!isReadOnly && (
-            <div className="hidden md:flex px-4 lg:px-6 items-center justify-between gap-2">
+            <div className="flex px-4 lg:px-6 items-center justify-between gap-2">
               <PromptEditorMenubar
                 prompt={{
                   ...loaderData.prompt,
@@ -707,7 +707,10 @@ export default function PromptDetail({ loaderData }: Route.ComponentProps) {
                 isSchemaChanged={!schemasEqual}
                 disabled={!canPublish}
               >
-                <Button className="cursor-pointer" disabled={!canPublish}>
+                <Button
+                  className="hidden cursor-pointer md:inline-flex"
+                  disabled={!canPublish}
+                >
                   Publish <RssIcon />
                 </Button>
               </PublishPromptDialog>

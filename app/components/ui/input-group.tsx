@@ -229,7 +229,7 @@ function InputGroupTextarea({
           overlayRef = el;
         }}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-y-auto px-3 py-3 text-base text-left md:text-sm"
+        className="pointer-events-none absolute inset-0 overflow-y-auto px-3 py-3 text-base text-left md:pointer-fine:text-sm"
       >
         <HighlightedPromptText text={String(props.value ?? '')} />
       </div>

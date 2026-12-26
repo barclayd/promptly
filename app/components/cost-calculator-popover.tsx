@@ -331,7 +331,8 @@ export const CostCalculatorPopover = ({
         </InputGroupButton>
       </PopoverTrigger>
       <PopoverContent
-        className="w-80"
+        collisionPadding={8}
+        className="w-80 max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) overflow-y-auto overscroll-contain"
         side="bottom"
         align="end"
         onOpenAutoFocus={(e) => e.preventDefault()}

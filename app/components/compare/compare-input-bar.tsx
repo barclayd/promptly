@@ -60,9 +60,9 @@ export const CompareInputBar = ({
     <Collapsible
       open={open}
       onOpenChange={onOpenChange}
-      className="border-b bg-sidebar"
+      className="shrink-0 border-b bg-sidebar"
     >
-      <div className="flex items-center gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-3 px-5 py-4 max-sm:px-4 max-sm:py-2">
         <CollapsibleTrigger
           className="-ml-1.5 inline-flex items-center gap-2 whitespace-nowrap rounded-md py-1.5 pl-1.5 pr-2.5 text-[13px] font-semibold hover:bg-accent"
           data-testid="compare-input-toggle"
@@ -103,8 +103,11 @@ export const CompareInputBar = ({
         </div>
       </div>
       <CollapsibleContent>
-        <div className="flex items-stretch gap-6 px-5 pb-4 pt-1">
-          <div className="max-h-[210px] min-w-0 flex-1 overflow-auto rounded-md border bg-background/50 p-2">
+        <div className="flex items-stretch gap-6 px-5 pb-4 pt-1 max-sm:flex-col max-sm:gap-3 max-sm:px-4">
+          <div
+            data-testid="compare-input-data"
+            className="max-h-[210px] min-w-0 sm:flex-1 overflow-auto rounded-md border bg-background/50 p-2"
+          >
             <JsonEditor
               data={inputData ?? {}}
               setData={onInputDataChange}
@@ -117,7 +120,7 @@ export const CompareInputBar = ({
               rootName={inputDataRootName ?? undefined}
             />
           </div>
-          <div className="flex w-[300px] flex-none flex-col gap-4 border-l pl-6">
+          <div className="flex flex-none flex-col gap-4 sm:w-[300px] sm:border-l sm:pl-6">
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold">Model</span>
               <SelectScrollable

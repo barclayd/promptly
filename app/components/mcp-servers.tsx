@@ -16,6 +16,7 @@ import {
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import type { ExternalMcpServerListItem } from '~/lib/mcp/external-servers.server';
+import { formatSettingsDate } from '~/lib/settings-date';
 
 type ServerActionData = {
   error?: string;
@@ -24,14 +25,6 @@ type ServerActionData = {
   key?: string;
   bridgeUrl?: string;
 };
-
-const formatDate = (timestamp: number) =>
-  new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(timestamp);
 
 const toServerId = (name: string) =>
   name
@@ -298,12 +291,12 @@ const McpServer = ({ server }: { server: ExternalMcpServerListItem }) => (
           </div>
           <div className="flex gap-1">
             <dt>Added</dt>
-            <dd>{formatDate(server.createdAt)}</dd>
+            <dd>{formatSettingsDate(server.createdAt)}</dd>
           </div>
           {server.keyCreatedAt !== server.createdAt && (
             <div className="flex gap-1">
               <dt>Key rotated</dt>
-              <dd>{formatDate(server.keyCreatedAt)}</dd>
+              <dd>{formatSettingsDate(server.keyCreatedAt)}</dd>
             </div>
           )}
         </dl>

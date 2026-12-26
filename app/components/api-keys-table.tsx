@@ -12,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { formatSettingsDate } from '~/lib/settings-date';
+import { cn } from '~/lib/utils';
 import { scopeLabels } from '~/lib/validations/settings';
 
 type ApiKey = {
@@ -46,15 +48,6 @@ const formatKeyPreview = (
   return `${prefixStr}${displayChars}${'*'.repeat(16)}`;
 };
 
-const formatDate = (timestamp: number | null): string => {
-  if (!timestamp) return 'Never';
-  return new Date(timestamp).toLocaleDateString('en-GB', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-};
-
 const permissionsToScopes = (
   permissions: Record<string, string[]> | null,
 ): string[] => {
@@ -73,8 +66,8 @@ export const ApiKeysTable = ({ apiKeys }: ApiKeysTableProps) => {
 
   return (
     <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-      <Table>
-        <TableHeader>
+      <Table className="@max-4xl/main:block">
+        <TableHeader className="@max-4xl/main:sr-only">
           <TableRow className="bg-muted/30 hover:bg-muted/30">
             <TableHead className="font-semibold text-foreground">
               Name
@@ -94,7 +87,7 @@ export const ApiKeysTable = ({ apiKeys }: ApiKeysTableProps) => {
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="@max-4xl/main:block">
           {apiKeys.map((apiKey) => {
             const scopes = permissionsToScopes(apiKey.permissions);
             const isDeleting =
@@ -104,9 +97,12 @@ export const ApiKeysTable = ({ apiKeys }: ApiKeysTableProps) => {
             return (
               <TableRow
                 key={apiKey.id}
-                className={isDeleting ? 'opacity-50' : ''}
+                className={cn(
+                  '@max-4xl/main:grid @max-4xl/main:grid-cols-[minmax(0,1fr)_auto] @max-4xl/main:items-center @max-4xl/main:gap-y-2 @max-4xl/main:p-3 @max-4xl/main:[&>td]:p-0 @max-4xl/main:[&>td]:whitespace-normal',
+                  isDeleting && 'opacity-50',
+                )}
               >
-                <TableCell className="py-3">
+                <TableCell className="py-3 @max-4xl/main:wrap-anywhere">
                   <div className="flex items-center gap-2">
                     <IconKey className="size-4 text-muted-foreground" />
                     <span className="font-medium text-foreground">
@@ -114,19 +110,19 @@ export const ApiKeysTable = ({ apiKeys }: ApiKeysTableProps) => {
                     </span>
                   </div>
                 </TableCell>
-                <TableCell>
-                  <code className="text-sm bg-muted px-2 py-1 rounded text-muted-foreground font-mono">
+                <TableCell className="@max-4xl/main:col-span-full">
+                  <code className="text-sm bg-muted px-2 py-1 rounded text-muted-foreground font-mono @max-4xl/main:inline-block @max-4xl/main:max-w-full @max-4xl/main:break-all @max-4xl/main:text-xs">
                     {formatKeyPreview(apiKey.prefix, apiKey.start)}
                   </code>
                 </TableCell>
-                <TableCell>
+                <TableCell className="@max-4xl/main:col-span-full">
                   <div className="flex flex-wrap gap-1">
                     {scopes.length > 0 ? (
                       scopes.map((scope) => (
                         <Badge
                           key={scope}
                           variant="secondary"
-                          className="text-xs"
+                          className="text-xs @max-4xl/main:max-w-full @max-4xl/main:whitespace-normal @max-4xl/main:wrap-anywhere"
                         >
                           {scopeLabels[scope] || scope}
                         </Badge>
@@ -138,13 +134,21 @@ export const ApiKeysTable = ({ apiKeys }: ApiKeysTableProps) => {
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {formatDate(apiKey.createdAt)}
+                <TableCell className="text-muted-foreground @max-4xl/main:col-span-full @max-4xl/main:text-xs">
+                  <span aria-hidden="true" className="@4xl/main:hidden">
+                    Created{' '}
+                  </span>
+                  {formatSettingsDate(apiKey.createdAt)}
                 </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {formatDate(apiKey.lastRequest)}
+                <TableCell className="text-muted-foreground @max-4xl/main:col-span-full @max-4xl/main:text-xs">
+                  <span aria-hidden="true" className="@4xl/main:hidden">
+                    Last used{' '}
+                  </span>
+                  {apiKey.lastRequest
+                    ? formatSettingsDate(apiKey.lastRequest)
+                    : 'Never'}
                 </TableCell>
-                <TableCell>
+                <TableCell className="@max-4xl/main:col-start-2 @max-4xl/main:row-start-1">
                   <fetcher.Form
                     method="post"
                     action="/api/settings/delete-api-key"
@@ -154,7 +158,7 @@ export const ApiKeysTable = ({ apiKeys }: ApiKeysTableProps) => {
                       type="submit"
                       variant="ghost"
                       size="sm"
-                      className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 @max-4xl/main:size-11"
                       disabled={isDeleting}
                     >
                       <IconTrash className="size-4" />

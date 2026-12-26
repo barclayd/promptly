@@ -91,69 +91,50 @@ export default function ComposerDetailLayout() {
       }
     >
       <SidebarLeft variant="inset" />
-      {isMobile ? (
-        <div className="flex flex-1 flex-col min-h-svh overflow-x-hidden">
-          <SidebarInset className="flex-1">
-            <div className="sticky top-0 z-50">
+      {/* Keep the keyed editor mounted when the panels stack. This keeps
+          the current text selection and editor focus through rotation. */}
+      <ResizablePanelGroup
+        orientation="horizontal"
+        disabled={isMobile}
+        className="flex-1 min-h-svh max-md:block! max-md:h-auto! max-md:overflow-clip! md:max-h-svh"
+        defaultLayout={defaultLayout}
+        onLayoutChange={isMobile ? undefined : onLayoutChange}
+      >
+        <ResizablePanel
+          id="main-content"
+          defaultSize="75%"
+          minSize="50%"
+          className="max-md:overflow-visible! md:h-full md:overflow-hidden"
+        >
+          <SidebarInset className="max-md:overflow-x-clip md:h-full">
+            <div className="sticky top-0 z-50 md:contents">
               <TrialBanner />
               <SiteHeader />
             </div>
-            <Outlet
-              key={params.composerId}
-              context={{
-                triggerTest: () => sidebarRightRef.current?.triggerTest(),
-              }}
-            />
+            <div className="flex-1 md:overflow-y-auto">
+              <Outlet
+                key={params.composerId}
+                context={{
+                  triggerTest: () => sidebarRightRef.current?.triggerTest(),
+                }}
+              />
+            </div>
           </SidebarInset>
-          <div className="w-full shrink-0">
-            <ComposerSidebarRight
-              ref={sidebarRightRef}
-              versions={versions}
-              isReadonly={isReadonly}
-            />
-          </div>
-        </div>
-      ) : (
-        <ResizablePanelGroup
-          orientation="horizontal"
-          className="flex-1 min-h-svh max-h-svh overflow-hidden"
-          defaultLayout={defaultLayout}
-          onLayoutChange={onLayoutChange}
+        </ResizablePanel>
+        <ResizableHandle withHandle className="max-md:hidden" />
+        <ResizablePanel
+          id="sidebar-right"
+          defaultSize="25%"
+          minSize="25%"
+          className="md:flex md:h-full md:flex-col md:overflow-hidden"
         >
-          <ResizablePanel
-            id="main-content"
-            defaultSize="75%"
-            minSize="50%"
-            className="h-full overflow-hidden"
-          >
-            <SidebarInset className="h-full flex flex-col">
-              <TrialBanner />
-              <SiteHeader />
-              <div className="flex-1 overflow-y-auto">
-                <Outlet
-                  key={params.composerId}
-                  context={{
-                    triggerTest: () => sidebarRightRef.current?.triggerTest(),
-                  }}
-                />
-              </div>
-            </SidebarInset>
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel
-            id="sidebar-right"
-            defaultSize="25%"
-            minSize="25%"
-            className="h-full flex flex-col overflow-hidden"
-          >
-            <ComposerSidebarRight
-              ref={sidebarRightRef}
-              versions={versions}
-              isReadonly={isReadonly}
-            />
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      )}
+          <ComposerSidebarRight
+            ref={sidebarRightRef}
+            versions={versions}
+            isReadonly={isReadonly}
+          />
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </SidebarProvider>
   );
 }

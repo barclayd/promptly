@@ -302,6 +302,14 @@
   background: transparent;
 }
 
+/* Keep Safari from zooming the viewport when a picker returns focus. */
+@media (pointer: coarse) {
+  .composer-editor .tiptap,
+  .link-url-editor .tiptap {
+    font-size: max(1rem, 16px);
+  }
+}
+
 .link-url-editor .tiptap:focus {
   outline: none;
   border-color: var(--color-ring);
