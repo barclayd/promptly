@@ -1,11 +1,8 @@
-import { render } from '@react-email/render';
 import { nanoid } from 'nanoid';
 import { data } from 'react-router';
-import { Resend } from 'resend';
 import Stripe from 'stripe';
 import { z } from 'zod';
 import { cloudflareContext, orgContext, sessionContext } from '~/context';
-import { UpgradeRequestEmail } from '~/emails/upgrade-request';
 import { getResourceCounts } from '~/lib/subscription.server';
 import type { Route } from './+types/request-upgrade';
 
@@ -192,6 +189,9 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
   }
 
   try {
+    const { render, Resend, UpgradeRequestEmail } = await import(
+      '~/emails/delivery.server'
+    );
     const emailHtml = await render(
       UpgradeRequestEmail({
         adminName: admin.name ?? 'there',
