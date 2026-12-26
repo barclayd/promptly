@@ -1,6 +1,6 @@
 import { IconCopy, IconCornerDownLeft } from '@tabler/icons-react';
 import { Check, CheckCircle2, InfoIcon, Loader2, Save } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CostCalculatorPopover } from '~/components/cost-calculator-popover';
 import {
   InputGroup,
@@ -18,6 +18,13 @@ import { copyText } from '~/lib/clipboard';
 import { cn } from '~/lib/utils';
 
 const getPromptTooltipContent = (title: string) => {
+  if (title === 'System Prompt Snippet') {
+    return {
+      heading: title,
+      description:
+        'Reusable instructions for a system prompt. Publish the snippet to make it available to prompts in your workspace.',
+    };
+  }
   if (title === 'System Prompt') {
     return {
       heading: 'System Prompt',
@@ -158,6 +165,9 @@ export const PromptEditor = ({
 }) => {
   const isCurrentlySaving = isPendingSave || isSaving;
   const [copied, setCopied] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const openOnTap = useRef(false);
+  const about = getPromptTooltipContent(title);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -219,8 +229,21 @@ export const PromptEditor = ({
           </InputGroupText>
           <div className="grow" />
           {snippetPicker}
-          <Tooltip>
-            <TooltipTrigger asChild>
+          <Tooltip open={aboutOpen} onOpenChange={setAboutOpen}>
+            <TooltipTrigger
+              asChild
+              onPointerDown={(event) => {
+                // Radix closes an open tooltip on pointer down. Only open it
+                // after a completed tap, so scrolling past the icon is safe.
+                openOnTap.current = event.pointerType === 'touch' && !aboutOpen;
+              }}
+              onClick={(event) => {
+                if (!openOnTap.current) return;
+                openOnTap.current = false;
+                event.preventDefault();
+                setAboutOpen(true);
+              }}
+            >
               <InputGroupButton
                 variant="ghost"
                 size="icon-xs"
@@ -232,17 +255,18 @@ export const PromptEditor = ({
             <TooltipContent
               side="bottom"
               className="max-w-72 p-3"
+              collisionPadding={8}
               sideOffset={4}
             >
               <p className="text-sm font-medium leading-none">
-                {getPromptTooltipContent(title).heading}
+                {about.heading}
               </p>
               <p className="mt-2 text-sm leading-relaxed opacity-90">
-                {getPromptTooltipContent(title).description}
+                {about.description}
               </p>
-              {getPromptTooltipContent(title).tip && (
+              {about.tip && (
                 <p className="mt-2.5 border-t border-white/10 pt-2.5 text-xs leading-relaxed opacity-70">
-                  {getPromptTooltipContent(title).tip}
+                  {about.tip}
                 </p>
               )}
             </TooltipContent>

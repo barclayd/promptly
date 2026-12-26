@@ -111,8 +111,8 @@ const PromptResults = ({ onSelect }: { onSelect: (url: string) => void }) => {
               onSelect={() => onSelect(prompt.url)}
             >
               <FileText className="mr-2 h-4 w-4" />
-              <div className="flex flex-col">
-                <span>{prompt.name}</span>
+              <div className="flex min-w-0 flex-col">
+                <span className="wrap-anywhere">{prompt.name}</span>
                 {prompt.description && (
                   <span className="text-muted-foreground text-xs truncate max-w-[400px]">
                     {prompt.description}

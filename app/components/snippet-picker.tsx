@@ -496,7 +496,8 @@ export const SnippetPicker = ({
         </TooltipContent>
       </Tooltip>
       <PopoverContent
-        className="w-72 p-0"
+        collisionPadding={8}
+        className="w-72 p-0 max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) overflow-y-auto overscroll-contain"
         side="bottom"
         align="start"
         onEscapeKeyDown={handleEscapeKeyDown}

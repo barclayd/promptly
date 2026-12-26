@@ -667,7 +667,7 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
       <div className="@container/main flex flex-1 flex-col gap-2">
         <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
           {!isReadOnly && (
-            <div className="hidden md:flex px-4 lg:px-6 items-center justify-between gap-2">
+            <div className="flex px-4 lg:px-6 items-center justify-between gap-2">
               <SnippetEditorMenubar
                 snippet={loaderData.snippet}
                 isOwner={loaderData.isOwner}
@@ -691,21 +691,26 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
                 lastPublishedVersion={loaderData.lastPublishedVersion}
                 disabled={!canPublish}
               >
-                <Button className="cursor-pointer" disabled={!canPublish}>
+                <Button
+                  className="hidden cursor-pointer md:inline-flex"
+                  disabled={!canPublish}
+                >
                   Publish <RssIcon />
                 </Button>
               </PublishSnippetDialog>
             </div>
           )}
           <div className="px-4 lg:px-6 flex flex-col gap-y-4">
-            <h1 className="text-3xl">{loaderData.snippet.name}</h1>
+            <h1 className="wrap-anywhere text-3xl">
+              {loaderData.snippet.name}
+            </h1>
             <div className="text-muted-foreground text-sm -mt-2">
               {loaderData.currentVersion
                 ? `v${loaderData.currentVersion}`
                 : 'Draft'}
             </div>
             {loaderData.snippet.description && (
-              <p className="text-secondary-foreground">
+              <p className="wrap-anywhere text-secondary-foreground">
                 {loaderData.snippet.description}
               </p>
             )}

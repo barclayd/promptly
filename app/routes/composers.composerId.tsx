@@ -600,7 +600,7 @@ export default function ComposerDetail({ loaderData }: Route.ComponentProps) {
             }
           >
             {!isReadOnly && (
-              <div className="hidden md:flex px-4 lg:px-6 items-center justify-between gap-2">
+              <div className="flex px-4 lg:px-6 items-center justify-between gap-2">
                 <ComposerEditorMenubar
                   composer={{
                     ...loaderData.composer,
@@ -620,7 +620,10 @@ export default function ComposerDetail({ loaderData }: Route.ComponentProps) {
                   unresolvedReferences={loaderData.unresolvedReferences}
                   disabled={!canPublish}
                 >
-                  <Button className="cursor-pointer" disabled={!canPublish}>
+                  <Button
+                    className="hidden cursor-pointer md:inline-flex"
+                    disabled={!canPublish}
+                  >
                     Publish <RssIcon />
                   </Button>
                 </PublishComposerDialog>
