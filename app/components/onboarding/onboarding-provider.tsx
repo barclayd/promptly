@@ -36,7 +36,7 @@ export const OnboardingProvider = ({
     setOverlay(null);
     useOnboardingStore.getState().start(userName, promptId);
     try {
-      const { OnboardingOverlay } = await import('./onboarding-overlay');
+      const { OnboardingOverlay } = await import('./onboarding-overlay.client');
       if (mounted.current) setOverlay(() => OnboardingOverlay);
     } catch {
       if (!mounted.current) return;

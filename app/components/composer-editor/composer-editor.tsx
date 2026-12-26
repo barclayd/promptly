@@ -2,7 +2,6 @@
 
 import { IconCopy, IconCornerDownLeft } from '@tabler/icons-react';
 import type { Editor } from '@tiptap/react';
-import { EditorContent, useEditor } from '@tiptap/react';
 import { Check, CheckCircle2, Loader2, Save } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -14,9 +13,17 @@ import {
 import { copyText } from '~/lib/clipboard';
 import { cn } from '~/lib/utils';
 import { useComposerEditorStore } from '~/stores/composer-editor-store';
-import { ComposerToolbar } from './composer-toolbar';
-import { getComposerExtensions } from './extensions';
+import {
+  ComposerToolbar,
+  EditorContent,
+  getComposerExtensions,
+  useEditor,
+} from './runtime.client';
 import './composer-editor.css';
+
+// Keep Tiptap out of the Worker. With immediatelyRender disabled, the
+// first client render also has no toolbar and an empty editor container.
+const useComposerEditor = import.meta.env.SSR ? () => null : useEditor;
 
 const formatRelativeTime = (timestamp: number): string => {
   const seconds = Math.floor((Date.now() - timestamp) / 1000);
@@ -145,8 +152,10 @@ export const ComposerEditor = ({
   const isCurrentlySaving = isPendingSave || isSaving;
   const [copied, setCopied] = useState(false);
 
-  const editor = useEditor({
-    extensions: getComposerExtensions({ onPromptRefRemoved }),
+  const editor = useComposerEditor({
+    extensions: import.meta.env.SSR
+      ? []
+      : getComposerExtensions({ onPromptRefRemoved }),
     content,
     editable: !disabled,
     immediatelyRender: false,
@@ -221,11 +230,13 @@ export const ComposerEditor = ({
     <div className="grid w-full gap-4" ref={bindSavedContent}>
       <InputGroup>
         <InputGroupAddon align="block-start" className="border-b">
-          <ComposerToolbar
-            editor={editor}
-            prompts={prompts}
-            onPromptAdded={onPromptAdded}
-          />
+          {editor && (
+            <ComposerToolbar
+              editor={editor}
+              prompts={prompts}
+              onPromptAdded={onPromptAdded}
+            />
+          )}
           <InputGroupButton
             variant="ghost"
             size="icon-xs"
@@ -270,7 +281,7 @@ export const ComposerEditor = ({
             isCurrentlySaving && 'opacity-90',
           )}
         >
-          <EditorContent editor={editor} />
+          {editor ? <EditorContent editor={editor} /> : <div />}
         </div>
 
         <InputGroupAddon align="block-end" className="border-t">
