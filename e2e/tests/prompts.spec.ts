@@ -201,6 +201,26 @@ test('can edit prompt text', async ({ authenticatedPage }) => {
   }
 });
 
+test('missing and malformed versions never open the editable prompt', async ({
+  authenticatedPage,
+}) => {
+  await withFreshPrompt(
+    authenticatedPage,
+    'Missing version',
+    async ({ path }) => {
+      for (const version of ['1.0', '999.0.0']) {
+        await authenticatedPage.goto(`${path}?version=${version}`);
+        await expect(
+          authenticatedPage.getByRole('heading', { name: 'Version not found' }),
+        ).toBeVisible();
+        await expect(
+          authenticatedPage.locator('#textarea-system-prompt'),
+        ).toHaveCount(0);
+      }
+    },
+  );
+});
+
 test('can publish a version and view it in read-only mode', async ({
   authenticatedPage,
 }) => {
