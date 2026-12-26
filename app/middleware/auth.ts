@@ -1,6 +1,7 @@
 import { type MiddlewareFunction, redirect } from 'react-router';
 import { authContext, sessionContext, userContext } from '~/context';
 import { getAuth } from '~/lib/auth.server';
+import { dashboardTimingContext } from '~/lib/dashboard-timing.server';
 import { isMarketingPath } from '~/lib/marketing';
 import { getRedirectTarget } from '~/lib/redirect';
 
@@ -28,11 +29,15 @@ export const authMiddleware: MiddlewareFunction<Response> = async ({
 }) => {
   if (url.pathname.startsWith('/api/mcp/external/')) return;
   // Create auth instance ONCE and cache in context
+  const timing = context.get(dashboardTimingContext);
+  timing?.mark('authMs');
   const auth = getAuth(context);
   context.set(authContext, auth);
 
   // Fetch session ONCE and cache in context
+  timing?.mark('sessionMs');
   const session = await auth.api.getSession({ headers: request.headers });
+  timing?.mark('sessionEndMs');
   context.set(sessionContext, session);
 
   if (isPublicRoute(url.pathname)) {

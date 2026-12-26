@@ -2,6 +2,7 @@ import { isbot } from 'isbot';
 import { renderToReadableStream } from 'react-dom/server';
 import type { EntryContext, RouterContextProvider } from 'react-router';
 import { ServerRouter } from 'react-router';
+import { dashboardTimingContext } from '~/lib/dashboard-timing.server';
 import appStyles from './app.css?inline';
 
 const withDashboardStyles = (
@@ -49,11 +50,13 @@ export default async function handleRequest(
   responseStatusCode: number,
   responseHeaders: Headers,
   routerContext: EntryContext,
-  _loadContext: RouterContextProvider,
+  loadContext: RouterContextProvider,
 ) {
   let shellRendered = false;
   const userAgent = request.headers.get('user-agent');
 
+  const timing = loadContext.get(dashboardTimingContext);
+  timing?.mark('renderMs');
   const body = await renderToReadableStream(
     <ServerRouter
       context={withDashboardStyles(request, routerContext)}
@@ -71,6 +74,7 @@ export default async function handleRequest(
       },
     },
   );
+  timing?.mark('shellMs');
   shellRendered = true;
 
   // Ensure requests from bots and SPA Mode renders wait for all content to load before responding

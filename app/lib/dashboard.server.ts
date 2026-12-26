@@ -93,6 +93,7 @@ export const getDashboardData = async (
   db: D1Database,
   userId: string,
   activeId: string | null,
+  recordBatch?: (results: D1Result[]) => void,
 ) => {
   // Match the preferred workspace directly, or take the first membership.
   // Let middleware handle stale preferences through its normal fallback.
@@ -102,12 +103,14 @@ export const getDashboardData = async (
       ORDER BY m.rowid LIMIT 1`,
     args: activeId === null ? [userId] : [userId, activeId],
   };
-  const [membership, preview, ...root] = await db.batch([
+  const results = await db.batch([
     db.prepare(scope.membership).bind(...scope.args),
     composerStatement(db, scope),
     ...rootStatements(db, userId, scope),
   ]);
 
+  recordBatch?.(results);
+  const [membership, preview, ...root] = results;
   const org = membership.results[0] as OrgContext | undefined;
   const composer = (preview.results[0] as Composer | undefined) ?? null;
   return org ? { org, root, composer } : null;
