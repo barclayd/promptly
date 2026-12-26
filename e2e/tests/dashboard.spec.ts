@@ -75,3 +75,25 @@ test('dashboard previews the latest available composer and prefers its highest p
     expect(await preview()).toBeNull();
   });
 });
+
+test('a direct dashboard visit keeps its styles through client navigation', async ({
+  authenticatedPage: page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const response = await page.goto('/dashboard');
+  const html = await response?.text();
+
+  // React Router serves a critical CSS link in development and a style
+  // element in the production dashboard document.
+  expect(html).toContain('data-react-router-critical-css');
+  const main = page.getByRole('main');
+  await expect(main).toHaveCSS('display', 'flex');
+  await page.locator('a[href="/prompts"]').first().click();
+  await expect(page).toHaveURL('/prompts');
+  await expect(main).toHaveCSS('display', 'flex');
+  await page.goBack();
+  await expect(page).toHaveURL('/dashboard');
+  await expect(main).toHaveCSS('display', 'flex');
+  expect(errors).toEqual([]);
+});
