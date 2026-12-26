@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { CurrencyAmount } from '~/components/currency-amount';
 import { Checkbox } from '~/components/ui/checkbox';
 import { Input } from '~/components/ui/input';
 import { InputGroupButton } from '~/components/ui/input-group';
@@ -26,7 +27,6 @@ import {
   convertFromUSD,
   detectLocaleCurrency,
   fetchExchangeRates,
-  formatCurrency,
   SUPPORTED_CURRENCIES,
   type SupportedCurrency,
 } from '~/lib/currency';
@@ -471,15 +471,24 @@ export const CostCalculatorPopover = ({
                 </p>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Input cost</span>
-                  <span>{formatCurrency(costs.inputCost, currency)}</span>
+                  <CurrencyAmount
+                    amount={costs.inputCost}
+                    currency={currency}
+                  />
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Output cost</span>
-                  <span>{formatCurrency(costs.outputCost, currency)}</span>
+                  <CurrencyAmount
+                    amount={costs.outputCost}
+                    currency={currency}
+                  />
                 </div>
                 <div className="flex justify-between text-xs border-t pt-2">
                   <span className="text-muted-foreground">Per generation</span>
-                  <span>{formatCurrency(costs.perGeneration, currency)}</span>
+                  <CurrencyAmount
+                    amount={costs.perGeneration}
+                    currency={currency}
+                  />
                 </div>
 
                 {/* Other prompt section */}
@@ -488,7 +497,10 @@ export const CostCalculatorPopover = ({
                 </p>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Input cost</span>
-                  <span>{formatCurrency(costs.otherInputCost, currency)}</span>
+                  <CurrencyAmount
+                    amount={costs.otherInputCost}
+                    currency={currency}
+                  />
                 </div>
 
                 {/* Combined total section */}
@@ -497,9 +509,10 @@ export const CostCalculatorPopover = ({
                     <span className="text-muted-foreground">
                       Combined per generation
                     </span>
-                    <span>
-                      {formatCurrency(costs.combinedPerGeneration, currency)}
-                    </span>
+                    <CurrencyAmount
+                      amount={costs.combinedPerGeneration}
+                      currency={currency}
+                    />
                   </div>
                   {countNum > 1 && (
                     <div className="flex justify-between text-sm font-medium">
@@ -507,17 +520,19 @@ export const CostCalculatorPopover = ({
                         Combined total ({countNum} generation
                         {countNum > 1 ? 's' : ''})
                       </span>
-                      <span>
-                        {formatCurrency(costs.combinedTotal, currency)}
-                      </span>
+                      <CurrencyAmount
+                        amount={costs.combinedTotal}
+                        currency={currency}
+                      />
                     </div>
                   )}
                   {countNum === 1 && (
                     <div className="flex justify-between text-sm font-medium">
                       <span>Combined total</span>
-                      <span>
-                        {formatCurrency(costs.combinedTotal, currency)}
-                      </span>
+                      <CurrencyAmount
+                        amount={costs.combinedTotal}
+                        currency={currency}
+                      />
                     </div>
                   )}
                 </div>
