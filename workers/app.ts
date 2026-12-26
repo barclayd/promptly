@@ -6,6 +6,10 @@ import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { cloudflareContext } from '~/context';
 import { marketingEvent } from '~/lib/acquisition.server';
 import { maintainAuthoring } from '~/lib/authoring/outbox.server';
+import {
+  dashboardTimingContext,
+  startDashboardTiming,
+} from '~/lib/dashboard-timing.server';
 import { isMarketingPath, marketingOrigin } from '~/lib/marketing';
 import { isMcpEnabled, isMcpProtocolPath } from '~/lib/mcp/config.server';
 import { handleMcpOAuth } from '~/lib/mcp/oauth.server';
@@ -157,6 +161,8 @@ const PROBE_PATTERNS = [
   'xmlrpc',
 ];
 
+let firstFetch = true;
+
 export default {
   scheduled: async (_controller, env, ctx) => {
     ctx.waitUntil(maintainAuthoring(env));
@@ -164,6 +170,8 @@ export default {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const timing = startDashboardTiming(request, url, firstFetch);
+    firstFetch = false;
 
     // The HTTP www route otherwise has no origin. Keep path and query
     // intact, even for paths beginning with two slashes.
@@ -245,7 +253,16 @@ export default {
 
     const context = new RouterContextProvider();
     context.set(cloudflareContext, { env, ctx });
-    const response = await requestHandler(request, context);
+    if (timing) {
+      context.set(dashboardTimingContext, timing);
+      timing.mark('handlerMs');
+    }
+    let response: Response | undefined;
+    try {
+      response = await requestHandler(request, context);
+    } finally {
+      timing?.finish(response?.status ?? 500);
+    }
 
     // Add edge caching ONLY for the landing page
     // All other routes are SSR with authenticated content - don't cache

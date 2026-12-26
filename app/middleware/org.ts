@@ -6,6 +6,7 @@ import {
   sessionContext,
 } from '~/context';
 import { dashboardContext, getDashboardData } from '~/lib/dashboard.server';
+import { dashboardTimingContext } from '~/lib/dashboard-timing.server';
 import { isMarketingPath } from '~/lib/marketing';
 import { getActiveOrganization } from '~/lib/org.server';
 import { getRedirectTarget } from '~/lib/redirect';
@@ -44,20 +45,25 @@ export const orgMiddleware: MiddlewareFunction<Response> = async ({
   // The session selects a preferred workspace. Current membership determines access.
   const activeId = session.session.activeOrganizationId ?? null;
   const db = context.get(cloudflareContext).env.promptly;
+  const timing = context.get(dashboardTimingContext);
   if (
     request.method === 'GET' &&
     new URL(request.url).pathname === '/dashboard'
   ) {
     // On a revoked preference or a failed batch, use the ordinary path below.
     // It handles workspace fallback and keeps root read errors non-fatal.
+    timing?.mark('batchMs');
     const dashboard = await getDashboardData(
       db,
       session.user.id,
       activeId,
+      timing?.recordBatch,
     ).catch(() => null);
+    timing?.endBatch(!dashboard);
     if (dashboard) {
       context.set(orgContext, dashboard.org);
       context.set(dashboardContext, dashboard);
+      timing?.mark('orgEndMs');
       return;
     }
   }
@@ -73,6 +79,7 @@ export const orgMiddleware: MiddlewareFunction<Response> = async ({
     });
   }
 
+  timing?.mark('orgEndMs');
   if (!org) {
     const target = getRedirectTarget(url.pathname + url.search);
     const search =
