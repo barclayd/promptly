@@ -41,6 +41,7 @@ export const ToolbarHeadingDropdown = ({
   const TriggerIcon = activeHeading?.Icon ?? IconHeading;
   const isActive = !!activeHeading;
 
+  const triggerLabel = 'Heading';
   return (
     <DropdownMenu>
       <Tooltip>
@@ -53,6 +54,7 @@ export const ToolbarHeadingDropdown = ({
                 isActive && 'bg-accent text-accent-foreground',
               )}
               type="button"
+              aria-label={triggerLabel}
             >
               <TriggerIcon className="size-4" />
               <IconChevronDown className="size-3 opacity-60" />
@@ -60,7 +62,7 @@ export const ToolbarHeadingDropdown = ({
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          Heading
+          {triggerLabel}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="min-w-[140px]">

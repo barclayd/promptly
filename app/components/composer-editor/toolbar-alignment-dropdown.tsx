@@ -53,6 +53,7 @@ export const ToolbarAlignmentDropdown = ({
   // "left" is the default — only show active state for center/right
   const isActive = !!activeAlignment && activeAlignment.value !== 'left';
 
+  const triggerLabel = 'Alignment';
   return (
     <DropdownMenu>
       <Tooltip>
@@ -65,6 +66,7 @@ export const ToolbarAlignmentDropdown = ({
                 isActive && 'bg-accent text-accent-foreground',
               )}
               type="button"
+              aria-label={triggerLabel}
             >
               <TriggerIcon className="size-4" />
               <IconChevronDown className="size-3 opacity-60" />
@@ -72,7 +74,7 @@ export const ToolbarAlignmentDropdown = ({
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          Alignment
+          {triggerLabel}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="min-w-[140px]">

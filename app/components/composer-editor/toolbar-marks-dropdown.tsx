@@ -66,6 +66,7 @@ export const ToolbarMarksDropdown = ({ editor }: ToolbarMarksDropdownProps) => {
   const TriggerIcon = activeMark?.Icon ?? IconBold;
   const isActive = !!activeMark;
 
+  const triggerLabel = 'Text formatting';
   return (
     <DropdownMenu>
       <Tooltip>
@@ -78,6 +79,7 @@ export const ToolbarMarksDropdown = ({ editor }: ToolbarMarksDropdownProps) => {
                 isActive && 'bg-accent text-accent-foreground',
               )}
               type="button"
+              aria-label={triggerLabel}
             >
               <TriggerIcon className="size-4" />
               <IconChevronDown className="size-3 opacity-60" />
@@ -85,7 +87,7 @@ export const ToolbarMarksDropdown = ({ editor }: ToolbarMarksDropdownProps) => {
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          Text formatting
+          {triggerLabel}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="min-w-[170px]">

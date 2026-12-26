@@ -48,6 +48,7 @@ export const PromptRefPicker = ({
   triggerLabel,
   triggerIcon,
 }: PromptRefPickerProps) => {
+  const label = triggerLabel ?? 'Add prompt reference';
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -84,6 +85,7 @@ export const PromptRefPicker = ({
                 collapsed ? 'w-7 px-0' : 'gap-1 px-2 text-xs font-medium',
               )}
               type="button"
+              aria-label={collapsed ? label : undefined}
             >
               {triggerIcon ?? <IconFileText className="size-3.5" />}
               {!collapsed && <span>{triggerLabel ?? 'Add prompt'}</span>}
@@ -91,7 +93,7 @@ export const PromptRefPicker = ({
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          {triggerLabel ?? 'Add prompt reference'}
+          {label}
         </TooltipContent>
       </Tooltip>
       <PopoverContent className="w-64 p-0" side="bottom" align="start">

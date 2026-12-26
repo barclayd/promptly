@@ -221,7 +221,11 @@ export const PromptEditor = ({
           {snippetPicker}
           <Tooltip>
             <TooltipTrigger asChild>
-              <InputGroupButton variant="ghost" size="icon-xs">
+              <InputGroupButton
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`About ${title}`}
+              >
                 <InfoIcon />
               </InputGroupButton>
             </TooltipTrigger>
@@ -251,9 +255,18 @@ export const PromptEditor = ({
             size="icon-xs"
             className={cn(
               'transition-opacity duration-200',
-              !isDirty && 'opacity-40 pointer-events-none',
+              isDirty
+                ? 'disabled:opacity-100'
+                : 'opacity-40 pointer-events-none',
             )}
-            disabled={!isDirty}
+            aria-label={
+              isCurrentlySaving
+                ? `Saving ${title}`
+                : isDirty
+                  ? `${title} has unsaved changes`
+                  : `${title} saved`
+            }
+            disabled
           >
             {isCurrentlySaving ? (
               <Loader2 className="size-4 animate-spin" />

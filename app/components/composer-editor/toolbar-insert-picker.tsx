@@ -79,6 +79,7 @@ export const ToolbarInsertPicker = ({
 
   const hasResults = filteredPrompts.length > 0 || filteredVariables.length > 0;
 
+  const triggerLabel = 'Insert prompt or variable';
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
@@ -89,13 +90,14 @@ export const ToolbarInsertPicker = ({
               size="icon"
               className="size-7 rounded-sm focus-visible:ring-0"
               type="button"
+              aria-label={triggerLabel}
             >
               <IconSparkles className="size-4" />
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          Insert prompt or variable
+          {triggerLabel}
         </TooltipContent>
       </Tooltip>
       <PopoverContent className="w-64 p-0" side="bottom" align="start">

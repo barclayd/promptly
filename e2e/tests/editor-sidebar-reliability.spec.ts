@@ -88,6 +88,24 @@ for (const editor of ['prompt', 'composer', 'snippet', 'compare'] as const) {
       await expectClosedDrawer();
       if (editor !== 'compare')
         await expect(page.locator('#sidebar-right')).toBeVisible();
+      if (editor === 'composer') {
+        const toolbar = page.getByRole('toolbar', {
+          name: 'Composer formatting',
+        });
+        for (const name of [
+          'Heading',
+          'List',
+          'Text formatting',
+          'Insert link',
+        ]) {
+          await expect(
+            toolbar.getByRole('button', { name, exact: true }),
+          ).toBeVisible();
+        }
+        await expect(
+          toolbar.getByRole('button', { name: '', exact: true }),
+        ).toHaveCount(0);
+      }
       // A modal hides the background from the accessibility tree, but the
       // editor should keep its width throughout the interaction.
       const editorWidth = () =>
