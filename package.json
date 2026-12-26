@@ -118,6 +118,8 @@
     "@cloudflare/vite-plugin": "1.54.8",
     "@playwright/test": "^1.63.0",
     "@react-router/dev": "8.3.1",
+    "@tailwindcss/node": "4.3.3",
+    "@tailwindcss/oxide": "4.3.3",
     "@tailwindcss/vite": "4.3.3",
     "@types/node": "26.5.1",
     "@types/react": "19.3.0",

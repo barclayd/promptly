@@ -46,6 +46,8 @@ bunx wrangler deploy --keep-vars
 
 The public route list in `app/lib/marketing.ts` drives the static export, sitemap and preview checks. Use the local production build as the source. The deployed website already contains processed HTML.
 
+The export uses [uv](https://docs.astral.sh/uv/) to run `scripts/subset-inter.py`. Install uv on the machine running `bun run prerender`. The first run downloads the pinned FontTools and Brotli packages. The Worker build only needs the existing Bun toolchain.
+
 ```bash
 # Terminal 1
 bun run build
@@ -64,6 +66,8 @@ bun run scripts/check-landing.ts
 The export recreates `build/landing-pages/` with HTML for each public URL, a top-level 404, sitemap, robots file, favicon, manifest, fonts and hashed assets. Only deploy this generated directory. The tracked `landing-pages/` directory supplies source files for the export.
 
 The homepage revalidates its ETag. Fingerprinted assets and fonts are cached for a year. Check `landing-pages/_headers` before changing these rules.
+
+The export generates a shared stylesheet from the public HTML and the source files in `scripts/public-styles.ts`. Include any new components that add classes after hydration in that list. The export also generates a smaller Inter font from the page text and landing demos. Other supported characters use the original font. The preview check verifies both font paths and the homepage module preloads.
 
 The Worker handles the Cloudflare route `http://www.promptlycms.com/*`. Keep this route limited to that host and scheme. Confirm all three domain variants redirect directly to the HTTPS apex with the original path and query. See the search checklist in `docs/seo.md`.
 
