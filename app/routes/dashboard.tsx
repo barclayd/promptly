@@ -14,6 +14,16 @@ import { PuzzlePieces } from '~/components/ui/puzzle-pieces';
 import { cloudflareContext, orgContext } from '~/context';
 import type { Route } from './+types/dashboard';
 
+// Only four lines are visible. Bound the text before serialising the loader data
+// and count Unicode code points so the cut never splits a surrogate pair.
+const composerPreview = (html: string) => {
+  const text = html
+    .replace(/<[^<>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.match(/^.{0,256}/u)?.[0] ?? '';
+};
+
 // biome-ignore lint/correctness/noEmptyPattern: react router default
 export const meta = ({}: Route.MetaArgs) => [
   { title: 'Promptly' },
@@ -58,7 +68,7 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
 
   return {
     latestComposer: result
-      ? { name: result.name, content: result.content ?? '' }
+      ? { name: result.name, content: composerPreview(result.content ?? '') }
       : null,
   };
 };
