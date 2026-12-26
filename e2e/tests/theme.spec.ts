@@ -1,180 +1,66 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/base';
-import { ROUTES } from '../helpers/test-data';
+import { TEST_USER } from '../helpers/test-data';
 
-// Each test is self-contained and independent.
-// We avoid describe blocks to reduce cognitive load and nesting.
-// See: https://kentcdodds.com/blog/avoid-nesting-when-youre-testing
-
-test('can toggle to dark mode via user menu', async ({ authenticatedPage }) => {
-  await authenticatedPage.goto(ROUTES.home);
-  await authenticatedPage.waitForLoadState('networkidle');
-
-  // Open user dropdown - find the button with user name/email in sidebar
-  const userMenuButton = authenticatedPage
-    .locator('button')
-    .filter({
-      has: authenticatedPage.locator('img, span.rounded-lg'),
-    })
-    .filter({
-      hasText: /Scott McTester|test@/i,
-    });
-  await expect(userMenuButton).toBeVisible();
-  await userMenuButton.click();
-
-  // Wait for dropdown menu to appear
-  const dropdownContent = authenticatedPage.locator('[role="menu"]');
-  await expect(dropdownContent).toBeVisible();
-
-  // Find and hover over "Toggle Theme" submenu trigger
-  const themeSubmenuTrigger = dropdownContent.getByText(/toggle theme/i);
-  await themeSubmenuTrigger.hover();
-
-  // Wait for submenu to appear
-  await authenticatedPage.waitForTimeout(200);
-  const darkOption = authenticatedPage.getByRole('menuitemradio', {
-    name: /dark/i,
-  });
-  await expect(darkOption).toBeVisible();
-
-  // Select "Dark" mode
-  await darkOption.click();
-
-  // Wait for theme to be applied
-  await authenticatedPage.waitForTimeout(100);
-
-  // Verify document has dark class
-  const hasDarkClass = await authenticatedPage.evaluate(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-  expect(hasDarkClass).toBe(true);
+test.use({
+  page: async ({ page, baseURL }, use) => {
+    const origin = new URL(baseURL ?? '').origin;
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).origin === origin
+        ? route.continue()
+        : route.abort(),
+    );
+    await use(page);
+  },
 });
 
-test('theme persists after page reload', async ({ authenticatedPage }) => {
-  await authenticatedPage.goto(ROUTES.home);
-  await authenticatedPage.waitForLoadState('networkidle');
+const chooseTheme = async (page: Page, theme: 'Dark' | 'Light' | 'System') => {
+  await page.getByRole('button', { name: TEST_USER.email }).click();
+  await page.getByRole('menuitem', { name: 'Toggle Theme' }).hover();
+  const option = page.getByRole('menuitemradio', { name: theme });
+  await expect(option).toBeVisible();
 
-  // Set theme to dark via UI
-  const userMenuButton = authenticatedPage
-    .locator('button')
-    .filter({
-      has: authenticatedPage.locator('img, span.rounded-lg'),
-    })
-    .filter({
-      hasText: /Scott McTester|test@/i,
-    });
-  await userMenuButton.click();
+  // remix-themes changes the class immediately, then persists the choice
+  // with a separate POST. Wait for the cookie before reloading the page.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/set-theme',
+  );
+  await option.click();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toMatchObject({ success: true });
+};
 
-  const dropdownContent = authenticatedPage.locator('[role="menu"]');
-  await expect(dropdownContent).toBeVisible();
+test('can toggle to dark mode via user menu', async ({
+  authenticatedPage: page,
+}) => {
+  await chooseTheme(page, 'Dark');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+});
 
-  const themeSubmenuTrigger = dropdownContent.getByText(/toggle theme/i);
-  await themeSubmenuTrigger.hover();
-  await authenticatedPage.waitForTimeout(200);
-
-  const darkOption = authenticatedPage.getByRole('menuitemradio', {
-    name: /dark/i,
-  });
-  await darkOption.click();
-
-  // Verify dark class is applied
-  let hasDarkClass = await authenticatedPage.evaluate(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-  expect(hasDarkClass).toBe(true);
-
-  // Reload the page
-  await authenticatedPage.reload();
-  await authenticatedPage.waitForLoadState('networkidle');
-
-  // Verify dark mode persists after reload
-  hasDarkClass = await authenticatedPage.evaluate(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-  expect(hasDarkClass).toBe(true);
-
-  // Set back to light via UI
-  const userMenuButton2 = authenticatedPage
-    .locator('button')
-    .filter({
-      has: authenticatedPage.locator('img, span.rounded-lg'),
-    })
-    .filter({
-      hasText: /Scott McTester|test@/i,
-    });
-  await userMenuButton2.click();
-
-  const dropdownContent2 = authenticatedPage.locator('[role="menu"]');
-  await expect(dropdownContent2).toBeVisible();
-
-  const themeSubmenuTrigger2 = dropdownContent2.getByText(/toggle theme/i);
-  await themeSubmenuTrigger2.hover();
-  await authenticatedPage.waitForTimeout(200);
-
-  const lightOption = authenticatedPage.getByRole('menuitemradio', {
-    name: /light/i,
-  });
-  await lightOption.click();
-
-  await authenticatedPage.reload();
-  await authenticatedPage.waitForLoadState('networkidle');
-
-  // Verify light mode
-  const hasDarkClassAfter = await authenticatedPage.evaluate(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-  expect(hasDarkClassAfter).toBe(false);
+test('theme persists after page reload', async ({
+  authenticatedPage: page,
+}) => {
+  await chooseTheme(page, 'Dark');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await chooseTheme(page, 'Light');
+  await expect(page.locator('html')).toHaveClass(/\blight\b/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/\blight\b/);
 });
 
 test('system theme option respects OS preference', async ({
-  authenticatedPage,
+  authenticatedPage: page,
 }) => {
-  // Emulate dark mode preference before navigation
-  await authenticatedPage.emulateMedia({ colorScheme: 'dark' });
-
-  await authenticatedPage.goto(ROUTES.home);
-  await authenticatedPage.waitForLoadState('networkidle');
-
-  // Set theme to system via UI
-  const userMenuButton = authenticatedPage
-    .locator('button')
-    .filter({
-      has: authenticatedPage.locator('img, span.rounded-lg'),
-    })
-    .filter({
-      hasText: /Scott McTester|test@/i,
-    });
-  await userMenuButton.click();
-
-  const dropdownContent = authenticatedPage.locator('[role="menu"]');
-  await expect(dropdownContent).toBeVisible();
-
-  const themeSubmenuTrigger = dropdownContent.getByText(/toggle theme/i);
-  await themeSubmenuTrigger.hover();
-  await authenticatedPage.waitForTimeout(200);
-
-  const systemOption = authenticatedPage.getByRole('menuitemradio', {
-    name: /system/i,
-  });
-  await systemOption.click();
-
-  // Reload with dark color scheme
-  await authenticatedPage.reload();
-  await authenticatedPage.waitForLoadState('networkidle');
-
-  // Verify dark mode is applied (following system preference)
-  const hasDarkClass = await authenticatedPage.evaluate(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-  expect(hasDarkClass).toBe(true);
-
-  // Emulate light mode preference
-  await authenticatedPage.emulateMedia({ colorScheme: 'light' });
-  await authenticatedPage.reload();
-  await authenticatedPage.waitForLoadState('networkidle');
-
-  // Verify light mode (following system preference)
-  const hasDarkClassAfter = await authenticatedPage.evaluate(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-  expect(hasDarkClassAfter).toBe(false);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await chooseTheme(page, 'System');
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/\blight\b/);
 });

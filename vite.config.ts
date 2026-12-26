@@ -49,6 +49,7 @@ export default defineConfig(() => ({
   },
   environments: {
     client: {
+      optimizeDeps: { entries: ['app/components/**/*.tsx'] },
       build: {
         rolldownOptions: {
           output: {
