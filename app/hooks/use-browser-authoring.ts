@@ -40,9 +40,10 @@ export const useBrowserAuthoring = (
 };
 
 const subscribeIdle = () => () => {};
-const getIdle = () => null;
+const getServerReadOnly = () => true;
 
-export const useBrowserAuthoringState = (
+// The layout only needs to update when the editor becomes writable or read-only.
+export const useAuthoringReadOnly = (
   document: BrowserAuthoringDocument | undefined,
 ) => {
   const session = useMemo(
@@ -51,7 +52,10 @@ export const useBrowserAuthoringState = (
   );
   return useSyncExternalStore(
     session?.subscribe ?? subscribeIdle,
-    session?.getSnapshot ?? getIdle,
-    session?.getSnapshot ?? getIdle,
+    () => {
+      const state = session?.getSnapshot();
+      return !state?.attached || state.isDeleting || state.deleted;
+    },
+    getServerReadOnly,
   );
 };

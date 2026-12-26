@@ -17,7 +17,7 @@ import {
 } from '~/components/ui/resizable';
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar';
 import type { Version } from '~/components/versions-table';
-import { useBrowserAuthoringState } from '~/hooks/use-browser-authoring';
+import { useAuthoringReadOnly } from '~/hooks/use-browser-authoring';
 import { useIsMobile } from '~/hooks/use-mobile';
 import type { BrowserAuthoringDocument } from '~/lib/authoring/browser-types';
 import type { loader as rootLoader } from '~/root';
@@ -63,16 +63,11 @@ export default function ComposerDetailLayout() {
 
   const versions = composerDetailData?.versions ?? [];
   const isViewingOldVersion = composerDetailData?.isViewingOldVersion ?? false;
-  const authoringState = useBrowserAuthoringState(
-    composerDetailData?.authoring,
-  );
+  const authoringReadOnly = useAuthoringReadOnly(composerDetailData?.authoring);
   const isReadonly =
-    Boolean(
-      !authoringState?.attached ||
-        authoringState?.isDeleting ||
-        authoringState?.deleted ||
-        composerDetailData?.versionNotFound,
-    ) || isViewingOldVersion;
+    authoringReadOnly ||
+    Boolean(composerDetailData?.versionNotFound) ||
+    isViewingOldVersion;
 
   const sidebarRightRef = useRef<ComposerSidebarRightHandle>(null);
 
