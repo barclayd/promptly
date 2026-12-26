@@ -1,0 +1,63 @@
+import { RouterContextProvider } from 'react-router';
+import { cloudflareContext, orgContext } from '../../app/context';
+import { loader } from '../../app/routes/dashboard';
+import { withAuthoringDatabase } from '../fixtures/authoring-database';
+import { expect, test } from '../fixtures/base';
+
+test('dashboard previews the latest available composer and prefers its highest published version', async () => {
+  await withAuthoringDatabase(async (db) => {
+    const context = new RouterContextProvider();
+    context.set(cloudflareContext, {
+      env: { promptly: db } as Env,
+      ctx: {} as ExecutionContext,
+    });
+    context.set(orgContext, {
+      organizationId: 'workspace',
+      organizationName: 'Workspace',
+      organizationSlug: 'workspace',
+    });
+    const url = new URL('https://app.promptly.test/dashboard');
+    const preview = async () =>
+      (
+        await loader({
+          context,
+          params: {},
+          pattern: '/dashboard',
+          url,
+          request: new Request(url),
+        })
+      ).latestComposer;
+
+    await db.batch([
+      db.prepare("UPDATE composer SET updated_at = 10 WHERE id = 'composer'"),
+      db.prepare(`INSERT INTO composer (id, name, organization_id, created_by, updated_at, deleted_at) VALUES
+        ('empty', 'Empty', 'workspace', 'alice', 40, NULL),
+        ('deleted', 'Deleted', 'workspace', 'alice', 30, 30),
+        ('older', 'Older', 'workspace', 'alice', 5, NULL)`),
+      db.prepare(`INSERT INTO composer_version (id, composer_id, content, created_by) VALUES
+        ('deleted-draft', 'deleted', 'Deleted', 'alice'),
+        ('private-draft', 'foreign-composer', 'Private', 'alice'),
+        ('older-draft', 'older', 'Older', 'alice')`),
+    ]);
+    expect(await preview()).toEqual({
+      name: 'Composer name',
+      content: '<p>Hello</p>',
+    });
+
+    await db
+      .prepare(`INSERT INTO composer_version (id, composer_id, major, minor, patch, content, created_by, published_at) VALUES
+        ('v2', 'composer', 2, 0, 0, 'Highest version', 'alice', 1),
+        ('v1', 'composer', 1, 0, 0, 'Later publication', 'alice', 2)`)
+      .run();
+    expect(await preview()).toEqual({
+      name: 'Composer name',
+      content: 'Highest version',
+    });
+    await db
+      .prepare(
+        "UPDATE composer SET deleted_at = 50 WHERE id IN ('composer', 'older')",
+      )
+      .run();
+    expect(await preview()).toBeNull();
+  });
+});
