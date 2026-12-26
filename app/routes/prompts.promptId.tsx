@@ -70,25 +70,12 @@ export const loader = async ({
   const { promptId } = params;
   const db = context.get(cloudflareContext).env.promptly;
 
-  // Parse version query param (e.g., ?version=1.2.3)
-  const url = new URL(request.url);
-  const versionParam = url.searchParams.get('version');
-  let requestedMajor: number | null = null;
-  let requestedMinor: number | null = null;
-  let requestedPatch: number | null = null;
-
-  if (versionParam) {
-    const match = versionParam.match(/^(\d+)\.(\d+)\.(\d+)$/);
-    if (match) {
-      requestedMajor = Number.parseInt(match[1], 10);
-      requestedMinor = Number.parseInt(match[2], 10);
-      requestedPatch = Number.parseInt(match[3], 10);
-    }
-  }
-
-  const prompt = await db
+  const row = await db
     .prepare(
-      'SELECT id, name, description, folder_id FROM prompt WHERE id = ? AND organization_id = ? AND deleted_at IS NULL',
+      `SELECT p.id, p.name, p.description, p.folder_id, f.name AS folder_name
+       FROM prompt p
+       LEFT JOIN prompt_folder f ON f.id = p.folder_id AND f.organization_id = p.organization_id
+       WHERE p.id = ? AND p.organization_id = ? AND p.deleted_at IS NULL`,
     )
     .bind(promptId, org.organizationId)
     .first<{
@@ -96,15 +83,117 @@ export const loader = async ({
       name: string;
       description: string;
       folder_id: string | null;
+      folder_name: string | null;
     }>();
 
-  if (!prompt) {
+  if (!row) {
     throw new Response('Prompt not found', { status: 404 });
   }
+  const { folder_name, ...prompt } = row;
+  if (prompt.folder_id !== null && folder_name === null) {
+    throw new Response('Folder not found', { status: 404 });
+  }
+  const folder = { id: prompt.folder_id ?? '', name: folder_name ?? 'Unfiled' };
+
+  const requestedVersion =
+    new URL(request.url).searchParams.get('version') || null;
+  const match = requestedVersion?.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  // Invalid versions must stay read-only, never fall back to the working copy.
+  const target = !requestedVersion
+    ? 'WHERE prompt_id = ? ORDER BY (published_at IS NULL) DESC, created_at DESC LIMIT 1'
+    : match
+      ? 'WHERE prompt_id = ? AND major = ? AND minor = ? AND patch = ? LIMIT 1'
+      : 'WHERE prompt_id = ? AND 0';
+  const bindings = match
+    ? [promptId, ...match.slice(1).map(Number)]
+    : [promptId];
+
+  // Read the version table, selected text and its references in one snapshot.
+  // The authoring document keeps its own membership check and working version.
+  const [subscription, authoring, [history, selected, published, references]] =
+    await Promise.all([
+      getSubscriptionStatus(db, org.organizationId),
+      readBrowserAuthoringDocument(context, 'prompt', promptId),
+      db.batch([
+        db
+          .prepare(
+            `SELECT pv.major, pv.minor, pv.patch, pv.updated_at, u_updated.name as updated_by, pv.published_at, u_published.name as published_by, u_created.name as created_by
+           FROM prompt_version pv
+           LEFT JOIN user u_created ON pv.created_by = u_created.id
+           LEFT JOIN user u_updated ON pv.updated_by = u_updated.id
+           LEFT JOIN user u_published ON pv.published_by = u_published.id
+           WHERE pv.prompt_id = ?
+           ORDER BY (pv.published_at IS NULL) DESC, pv.major DESC, pv.minor DESC, pv.patch DESC`,
+          )
+          .bind(promptId),
+        db
+          .prepare(
+            `SELECT system_message, user_message, config, major, minor, patch,
+                  last_output_tokens, last_system_input_tokens, last_user_input_tokens
+           FROM prompt_version ${target}`,
+          )
+          .bind(...bindings),
+        db
+          .prepare(
+            'SELECT major, minor, patch, config, system_message, user_message FROM prompt_version WHERE prompt_id = ? AND published_at IS NOT NULL ORDER BY major DESC, minor DESC, patch DESC LIMIT 1',
+          )
+          .bind(promptId),
+        db
+          .prepare(
+            `SELECT pvs.id, pvs.snippet_id, pvs.snippet_version_id, pvs.sort_order,
+                  s.name as snippet_name, s.deleted_at as snippet_deleted_at,
+                  sv.major, sv.minor, sv.patch
+           FROM prompt_version_snippet pvs
+           JOIN snippet s ON pvs.snippet_id = s.id
+           LEFT JOIN snippet_version sv ON pvs.snippet_version_id = sv.id
+           WHERE pvs.prompt_version_id = (SELECT id FROM prompt_version ${target})
+           ORDER BY pvs.sort_order ASC`,
+          )
+          .bind(...bindings),
+      ]),
+    ]);
+
+  const versions = history.results as Version[];
+  const targetVersion = selected.results[0] as
+    | {
+        system_message: string | null;
+        user_message: string | null;
+        config: string;
+        major: number | null;
+        minor: number | null;
+        patch: number | null;
+        last_output_tokens: number | null;
+        last_system_input_tokens: number | null;
+        last_user_input_tokens: number | null;
+      }
+    | undefined;
+  const lastPublishedResult = published.results[0] as
+    | {
+        major: number;
+        minor: number;
+        patch: number;
+        config: string | null;
+        system_message: string | null;
+        user_message: string | null;
+      }
+    | undefined;
+  const snippets = references.results as {
+    id: string;
+    snippet_id: string;
+    snippet_version_id: string | null;
+    sort_order: number;
+    snippet_name: string;
+    snippet_deleted_at: number | null;
+    major: number | null;
+    minor: number | null;
+    patch: number | null;
+  }[];
+  const hasDraft = versions.some((v) => v.published_at === null);
+  const isViewingOldVersion = Boolean(requestedVersion);
+  const versionNotFound = isViewingOldVersion && !targetVersion;
 
   // Check if this prompt is read-only due to plan limits
   let isReadOnlyDueToLimit = false;
-  const subscription = await getSubscriptionStatus(db, org.organizationId);
   if (subscription.status === 'expired' && subscription.hadTrial) {
     const editablePrompts = await db
       .prepare(
@@ -118,132 +207,6 @@ export const loader = async ({
     );
     isReadOnlyDueToLimit = !editableIds.has(promptId);
   }
-
-  const folder =
-    (await db
-      .prepare(
-        'SELECT id, name FROM prompt_folder WHERE id = ? AND organization_id = ?',
-      )
-      .bind(prompt.folder_id, org.organizationId)
-      .first<{ id: string; name: string }>()) ??
-    (prompt.folder_id === null ? { id: '', name: 'Unfiled' } : null);
-
-  if (!folder) {
-    throw new Response('Folder not found', { status: 404 });
-  }
-
-  // Fetch all versions for the versions table
-  const versionsResult = await db
-    .prepare(
-      `SELECT pv.major, pv.minor, pv.patch, pv.updated_at, u_updated.name as updated_by, pv.published_at, u_published.name as published_by, u_created.name as created_by
-       FROM prompt_version pv
-       LEFT JOIN user u_created ON pv.created_by = u_created.id
-       LEFT JOIN user u_updated ON pv.updated_by = u_updated.id
-       LEFT JOIN user u_published ON pv.published_by = u_published.id
-       WHERE pv.prompt_id = ?
-       ORDER BY (pv.published_at IS NULL) DESC, pv.major DESC, pv.minor DESC, pv.patch DESC`,
-    )
-    .bind(promptId)
-    .all<{
-      major: number | null;
-      minor: number | null;
-      patch: number | null;
-      updated_at: number | null;
-      updated_by: string | null;
-      published_at: number | null;
-      published_by: string | null;
-      created_by: string | null;
-    }>();
-
-  // If version param provided, try to fetch that specific version
-  let versionNotFound = false;
-  let isViewingOldVersion = Boolean(versionParam);
-  let requestedVersion: string | null = null;
-
-  let targetVersion: {
-    id: string;
-    system_message: string | null;
-    user_message: string | null;
-    config: string;
-    major: number | null;
-    minor: number | null;
-    patch: number | null;
-    last_output_tokens: number | null;
-    last_system_input_tokens: number | null;
-    last_user_input_tokens: number | null;
-  } | null = null;
-
-  if (
-    versionParam &&
-    requestedMajor !== null &&
-    requestedMinor !== null &&
-    requestedPatch !== null
-  ) {
-    requestedVersion = versionParam;
-    targetVersion = await db
-      .prepare(
-        'SELECT id, system_message, user_message, config, major, minor, patch, last_output_tokens, last_system_input_tokens, last_user_input_tokens FROM prompt_version WHERE prompt_id = ? AND major = ? AND minor = ? AND patch = ?',
-      )
-      .bind(promptId, requestedMajor, requestedMinor, requestedPatch)
-      .first<{
-        id: string;
-        system_message: string | null;
-        user_message: string | null;
-        config: string;
-        major: number | null;
-        minor: number | null;
-        patch: number | null;
-        last_output_tokens: number | null;
-        last_system_input_tokens: number | null;
-        last_user_input_tokens: number | null;
-      }>();
-
-    if (!targetVersion) {
-      versionNotFound = true;
-    } else {
-      isViewingOldVersion = true;
-    }
-  } else if (versionParam) {
-    // Invalid version format
-    requestedVersion = versionParam;
-    versionNotFound = true;
-  }
-
-  // If not viewing specific version (or version not found), get the latest
-  if (!targetVersion && !versionParam) {
-    targetVersion = await db
-      .prepare(
-        'SELECT id, system_message, user_message, config, major, minor, patch, last_output_tokens, last_system_input_tokens, last_user_input_tokens FROM prompt_version WHERE prompt_id = ? ORDER BY (published_at IS NULL) DESC, created_at DESC LIMIT 1',
-      )
-      .bind(promptId)
-      .first<{
-        id: string;
-        system_message: string | null;
-        user_message: string | null;
-        config: string;
-        major: number | null;
-        minor: number | null;
-        patch: number | null;
-        last_output_tokens: number | null;
-        last_system_input_tokens: number | null;
-        last_user_input_tokens: number | null;
-      }>();
-  }
-
-  // Get last published version for comparison
-  const lastPublishedResult = await db
-    .prepare(
-      'SELECT major, minor, patch, config, system_message, user_message FROM prompt_version WHERE prompt_id = ? AND published_at IS NOT NULL ORDER BY major DESC, minor DESC, patch DESC LIMIT 1',
-    )
-    .bind(promptId)
-    .first<{
-      major: number;
-      minor: number;
-      patch: number;
-      config: string | null;
-      system_message: string | null;
-      user_message: string | null;
-    }>();
 
   let lastPublishedSchema: unknown[] = [];
   let lastPublishedSystemMessage: string | null = null;
@@ -280,58 +243,18 @@ export const loader = async ({
     // Keep defaults
   }
 
-  // Fetch attached snippets for the target version
-  let attachedSnippets: Array<{
-    id: string;
-    snippetId: string;
-    snippetName: string;
-    snippetVersionId: string | null;
-    snippetVersionLabel: string | null;
-    sortOrder: number;
-    isDeleted: boolean;
-  }> = [];
-
-  if (targetVersion) {
-    const snippetRefs = await db
-      .prepare(
-        `SELECT pvs.id, pvs.snippet_id, pvs.snippet_version_id, pvs.sort_order,
-                s.name as snippet_name, s.deleted_at as snippet_deleted_at,
-                sv.major, sv.minor, sv.patch
-         FROM prompt_version_snippet pvs
-         JOIN snippet s ON pvs.snippet_id = s.id
-         LEFT JOIN snippet_version sv ON pvs.snippet_version_id = sv.id
-         WHERE pvs.prompt_version_id = ?
-         ORDER BY pvs.sort_order ASC`,
-      )
-      .bind(targetVersion.id)
-      .all<{
-        id: string;
-        snippet_id: string;
-        snippet_version_id: string | null;
-        sort_order: number;
-        snippet_name: string;
-        snippet_deleted_at: number | null;
-        major: number | null;
-        minor: number | null;
-        patch: number | null;
-      }>();
-
-    attachedSnippets = (snippetRefs.results ?? []).map((ref) => ({
-      id: ref.id,
-      snippetId: ref.snippet_id,
-      snippetName: ref.snippet_name,
-      snippetVersionId: ref.snippet_version_id,
-      snippetVersionLabel:
-        ref.major !== null && ref.minor !== null && ref.patch !== null
-          ? `v${ref.major}.${ref.minor}.${ref.patch}`
-          : null,
-      sortOrder: ref.sort_order,
-      isDeleted: ref.snippet_deleted_at !== null,
-    }));
-  }
-
-  const hasDraft =
-    versionsResult.results?.some((v) => v.published_at === null) ?? false;
+  const attachedSnippets = snippets.map((ref) => ({
+    id: ref.id,
+    snippetId: ref.snippet_id,
+    snippetName: ref.snippet_name,
+    snippetVersionId: ref.snippet_version_id,
+    snippetVersionLabel:
+      ref.major !== null && ref.minor !== null && ref.patch !== null
+        ? `v${ref.major}.${ref.minor}.${ref.patch}`
+        : null,
+    sortOrder: ref.sort_order,
+    isDeleted: ref.snippet_deleted_at !== null,
+  }));
 
   // Format current version string
   const currentVersionString =
@@ -347,18 +270,12 @@ export const loader = async ({
     ? `${lastPublishedResult.major}.${lastPublishedResult.minor}.${lastPublishedResult.patch}`
     : null;
 
-  const authoring = await readBrowserAuthoringDocument(
-    context,
-    'prompt',
-    promptId,
-  );
-
   return {
     authoring,
     folder,
     prompt,
     currentVersion: currentVersionString,
-    versions: versionsResult.results,
+    versions,
     systemMessage: targetVersion?.system_message ?? '',
     userMessage: targetVersion?.user_message ?? '',
     schema,
