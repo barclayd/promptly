@@ -21,19 +21,19 @@ export const tokenize = (text: string): Token[] => {
     }
   };
 
-  const flushText = (buf: string) => {
-    push('text', buf);
-  };
+  // An unfinished ${ is literal text. Check the last brace once so repeated
+  // incomplete variables never rescan the remaining input.
+  const lastBrace = text.lastIndexOf('}');
+  const startsVariable = (index: number) =>
+    index < lastBrace && text[index] === '$' && text[index + 1] === '{';
 
   while (i < text.length) {
     // 1. Variable — always wins
-    if (text[i] === '$' && text[i + 1] === '{') {
+    if (startsVariable(i)) {
       const end = text.indexOf('}', i + 2);
-      if (end !== -1) {
-        push('variable', text.slice(i, end + 1));
-        i = end + 1;
-        continue;
-      }
+      push('variable', text.slice(i, end + 1));
+      i = end + 1;
+      continue;
     }
 
     // 2. XML tag — <letter or </letter
@@ -41,24 +41,23 @@ export const tokenize = (text: string): Token[] => {
       text[i] === '<' &&
       (isLetter(text[i + 1]) || (text[i + 1] === '/' && isLetter(text[i + 2])))
     ) {
-      i = parseTag(text, i, tokens);
+      i = parseTag(text, i, tokens, startsVariable);
       continue;
     }
 
     // 3. Plain text — accumulate until next < or ${
-    let buf = '';
+    const start = i;
     while (i < text.length) {
-      if (text[i] === '$' && text[i + 1] === '{') break;
+      if (startsVariable(i)) break;
       if (
         text[i] === '<' &&
         (isLetter(text[i + 1]) ||
           (text[i + 1] === '/' && isLetter(text[i + 2])))
       )
         break;
-      buf += text[i];
       i++;
     }
-    flushText(buf);
+    push('text', text.slice(start, i));
   }
 
   return tokens;
@@ -97,7 +96,12 @@ const isAttrNameChar = (ch: string | undefined): boolean => {
   );
 };
 
-const parseTag = (text: string, start: number, tokens: Token[]): number => {
+const parseTag = (
+  text: string,
+  start: number,
+  tokens: Token[],
+  startsVariable: (index: number) => boolean,
+): number => {
   let i = start;
   const push = (type: TokenType, value: string) => {
     if (value.length > 0) {
@@ -160,13 +164,11 @@ const parseTag = (text: string, start: number, tokens: Token[]): number => {
     }
 
     // Variable inside tag
-    if (text[i] === '$' && text[i + 1] === '{') {
+    if (startsVariable(i)) {
       const end = text.indexOf('}', i + 2);
-      if (end !== -1) {
-        push('variable', text.slice(i, end + 1));
-        i = end + 1;
-        continue;
-      }
+      push('variable', text.slice(i, end + 1));
+      i = end + 1;
+      continue;
     }
 
     // Attribute name
@@ -186,7 +188,7 @@ const parseTag = (text: string, start: number, tokens: Token[]): number => {
         // Attribute value (quoted)
         if (i < text.length && (text[i] === '"' || text[i] === "'")) {
           const quote = text[i];
-          i = parseAttrValue(text, i, quote, tokens);
+          i = parseAttrValue(text, i, quote, tokens, startsVariable);
         }
       }
       continue;
@@ -207,6 +209,7 @@ const parseAttrValue = (
   start: number,
   quote: string,
   tokens: Token[],
+  startsVariable: (index: number) => boolean,
 ): number => {
   let i = start;
   const push = (type: TokenType, value: string) => {
@@ -219,24 +222,21 @@ const parseAttrValue = (
   push('tag', quote);
   i++;
 
-  let buf = '';
+  let valueStart = i;
   while (i < text.length && text[i] !== quote) {
     // Variable inside attribute value
-    if (text[i] === '$' && text[i + 1] === '{') {
+    if (startsVariable(i)) {
       const end = text.indexOf('}', i + 2);
-      if (end !== -1) {
-        push('attr-value', buf);
-        buf = '';
-        push('variable', text.slice(i, end + 1));
-        i = end + 1;
-        continue;
-      }
+      push('attr-value', text.slice(valueStart, i));
+      push('variable', text.slice(i, end + 1));
+      i = end + 1;
+      valueStart = i;
+      continue;
     }
-    buf += text[i];
     i++;
   }
 
-  push('attr-value', buf);
+  push('attr-value', text.slice(valueStart, i));
 
   // Closing quote
   if (i < text.length && text[i] === quote) {
