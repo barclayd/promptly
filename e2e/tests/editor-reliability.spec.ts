@@ -240,3 +240,31 @@ test('denied clipboard access offers manual copying and a retry can succeed', as
     ).toBeVisible();
   });
 });
+
+const localTimeTest = test.extend({ timezoneId: 'America/Los_Angeles' });
+
+localTimeTest(
+  'document lists hydrate and show local update times',
+  async ({ authenticatedPage: page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) =>
+      errors.push(`${new URL(page.url()).pathname}: ${error.message}`),
+    );
+    for (const path of ['/prompts', '/snippets', '/composers']) {
+      await page.goto(path, { waitUntil: 'networkidle' });
+      const date = page.locator(`a[href^="${path}/"] time[datetime]`).first();
+      await expect(date).toBeVisible();
+      const local = await date.evaluate((element) =>
+        new Date((element as HTMLTimeElement).dateTime).toLocaleString(
+          undefined,
+          {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          },
+        ),
+      );
+      await expect(date).toHaveText(local);
+    }
+    expect(errors).toEqual([]);
+  },
+);

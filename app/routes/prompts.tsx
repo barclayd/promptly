@@ -9,6 +9,7 @@ import {
   useSearchParams,
 } from 'react-router';
 import { CreatePromptDialog } from '~/components/create-prompt-dialog';
+import { LastUpdatedDate } from '~/components/last-updated-date';
 import { Button } from '~/components/ui/button';
 import {
   Empty,
@@ -202,13 +203,9 @@ export default function Prompts({ loaderData }: Route.ComponentProps) {
                                   Last updated:
                                 </span>
                                 <br />
-                                {new Date(prompt.updated_at).toLocaleString(
-                                  undefined,
-                                  {
-                                    dateStyle: 'medium',
-                                    timeStyle: 'short',
-                                  },
-                                )}
+                                <LastUpdatedDate
+                                  timestamp={prompt.updated_at}
+                                />
                               </div>
                             </div>
                             <h3 className="text-sm font-bold">{prompt.name}</h3>
