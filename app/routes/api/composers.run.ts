@@ -6,6 +6,7 @@ import {
   parseComposerContent,
   replaceVariableRefs,
 } from '~/lib/composer-content-parser';
+import { writeComposerOutput } from '~/lib/composer-output.server';
 import { htmlToPlainText } from '~/lib/html-to-plain-text';
 import { preparePrompts } from '~/lib/prompt-interpolation';
 import { resolveModelForOrg } from '~/lib/resolve-model.server';
@@ -392,18 +393,13 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
             });
 
             if (output) {
-              // Stream in word-groups with a small delay for a natural LLM-like feel
-              const words = output.split(/(?<=\s)/);
-              const delay = () => new Promise<void>((r) => setTimeout(r, 20));
-              for (let j = 0; j < words.length; j += 3) {
-                const chunk = words.slice(j, j + 3).join('');
-                await writeLine({
+              await writeComposerOutput(output, (chunk) =>
+                writeLine({
                   type: 'prompt_chunk',
                   promptId: segment.promptId,
                   chunk,
-                });
-                await delay();
-              }
+                }),
+              );
             }
 
             await writeLine({
