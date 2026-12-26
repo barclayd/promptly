@@ -23,14 +23,22 @@ const richDescriptions: Record<string, ReactNode> = {
       >
         TypeScript SDK
       </a>{' '}
-      or the REST API to fetch your published prompt by ID.
+      or the{' '}
+      <a href="https://docs.promptlycms.com/api/overview/" className={docsLink}>
+        REST API
+      </a>{' '}
+      to fetch your published prompt by ID.
     </>
   ),
 };
 
 export const HowItWorksSection = () => {
   return (
-    <section className="py-24 lg:py-32" aria-labelledby="how-it-works-heading">
+    <section
+      id="developers"
+      className="py-24 lg:py-32 bg-muted/30"
+      aria-labelledby="how-it-works-heading"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <AnimatedWrapper className="text-center mb-16">
           <h2

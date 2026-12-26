@@ -17,45 +17,72 @@ const getScrolled = () => window.scrollY > 20 || document.body.scrollTop > 20;
 
 const getScrolledServer = () => false;
 
-const navLinks = [
+const features = {
+  label: 'Features',
+  href: '/#features',
+  description: 'Explore the editor and developer tools',
+};
+const demo = {
+  label: 'Demo',
+  href: '/#demo',
+  description: 'See Promptly in 60 seconds',
+};
+const docs = {
+  label: 'Docs',
+  href: 'https://docs.promptlycms.com',
+  description: 'API and SDK documentation',
+};
+const pricing = {
+  label: 'Pricing',
+  href: '/#pricing',
+  description: 'Plans for every team size',
+};
+const faq = {
+  label: 'FAQ',
+  href: '/#faq',
+  description: 'Common questions answered',
+};
+
+const homepageLinks = [
+  features,
+  demo,
+  { ...docs, label: 'For Developers' },
+  pricing,
+  faq,
+];
+const publicLinks = [
   {
     label: 'Example',
     href: '/#example',
     description: 'Compare a draft and a published prompt',
   },
-  {
-    label: 'Features',
-    href: '/#features',
-    description: 'Explore the editor and developer tools',
-  },
-  {
-    label: 'Demo',
-    href: '/#demo',
-    description: 'See Promptly in 60 seconds',
-  },
+  features,
+  demo,
   {
     label: 'Guides',
     href: '/guides',
     description: 'Edit, test and release prompts with your team',
   },
-  {
-    label: 'Docs',
-    href: 'https://docs.promptlycms.com',
-    description: 'API and SDK documentation',
-  },
-  {
-    label: 'Pricing',
-    href: '/#pricing',
-    description: 'Plans for every team size',
-  },
-  { label: 'FAQ', href: '/#faq', description: 'Common questions answered' },
+  docs,
+  pricing,
+  faq,
 ];
 
 type NavigationProps = {
   isAuthenticated?: boolean;
+  homepage?: boolean;
 };
 
-export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
+export const Navigation = ({
+  isAuthenticated = false,
+  homepage = false,
+}: NavigationProps) => {
+  const navLinks = homepage ? homepageLinks : publicLinks;
+  const desktop = homepage ? 'md:flex' : 'lg:flex';
+  const mobile = homepage ? 'md:hidden' : 'lg:hidden';
+  const shadow = homepage
+    ? 'shadow-primary/25'
+    : 'shadow-primary/15 dark:shadow-none';
   const isScrolled = useSyncExternalStore(
     subscribeScroll,
     getScrolled,
@@ -108,7 +135,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
 
             {/* Desktop Nav */}
             <nav
-              className="hidden lg:flex items-center gap-1"
+              className={cn('hidden items-center gap-1', desktop)}
               aria-label="Main navigation"
             >
               {navLinks.map((link) => {
@@ -121,7 +148,10 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                       target: '_blank',
                       rel: 'noopener noreferrer',
                     })}
-                    className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-accent/50"
+                    className={cn(
+                      'px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-accent/50',
+                      homepage && 'md:max-lg:px-2',
+                    )}
                   >
                     {link.label}
                   </a>
@@ -130,12 +160,9 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
             </nav>
 
             {/* Desktop CTAs */}
-            <div className="hidden lg:flex items-center gap-3">
+            <div className={cn('hidden items-center gap-3', desktop)}>
               {isAuthenticated ? (
-                <Button
-                  asChild
-                  className="shadow-lg shadow-primary/15 dark:shadow-none"
-                >
+                <Button asChild className={cn('shadow-lg', shadow)}>
                   <a href="/dashboard">Go to Dashboard</a>
                 </Button>
               ) : (
@@ -143,10 +170,7 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                   <Button variant="ghost" asChild>
                     <a href="https://app.promptlycms.com/login">Log in</a>
                   </Button>
-                  <Button
-                    asChild
-                    className="shadow-lg shadow-primary/15 dark:shadow-none"
-                  >
+                  <Button asChild className={cn('shadow-lg', shadow)}>
                     <a href="https://app.promptlycms.com/sign-up">Start free</a>
                   </Button>
                 </>
@@ -157,7 +181,10 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden relative size-10 flex items-center justify-center rounded-lg hover:bg-accent/50 transition-colors"
+              className={cn(
+                'relative size-10 flex items-center justify-center rounded-lg hover:bg-accent/50 transition-colors',
+                mobile,
+              )}
               aria-label="Open menu"
             >
               <IconMenu2 className="size-5" />
@@ -169,7 +196,8 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
       {/* Mobile Menu - Full Screen Overlay */}
       <div
         className={cn(
-          'fixed inset-0 z-[100] lg:hidden transition-all duration-500',
+          'fixed inset-0 z-[100] transition-all duration-500',
+          mobile,
           mobileOpen
             ? 'opacity-100 pointer-events-auto'
             : 'opacity-0 pointer-events-none',
@@ -264,7 +292,12 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
           </div>
 
           {/* Navigation Links */}
-          <div className="flex-1 flex flex-col justify-center px-6 pt-1">
+          <div
+            className={cn(
+              'flex-1 flex flex-col justify-center px-6',
+              homepage ? 'pt-4' : 'pt-1',
+            )}
+          >
             <nav className="space-y-2">
               {navLinks.map((link, index) => {
                 const isExternal = link.href.startsWith('http');
@@ -278,7 +311,8 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                     })}
                     onClick={closeMobileMenu}
                     className={cn(
-                      'group block py-2 transition-all',
+                      'group block transition-all',
+                      homepage ? 'py-4' : 'py-2',
                       mobileOpen
                         ? 'opacity-100 translate-x-0'
                         : 'opacity-0 -translate-x-8',
@@ -292,7 +326,12 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-xl font-semibold text-foreground group-hover:text-indigo-500 transition-colors">
+                        <span
+                          className={cn(
+                            'font-semibold text-foreground group-hover:text-indigo-500 transition-colors',
+                            homepage ? 'text-2xl' : 'text-xl',
+                          )}
+                        >
                           {link.label}
                         </span>
                         <p className="text-sm text-muted-foreground mt-0.5">
@@ -301,7 +340,12 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                       </div>
                       <IconArrowRight className="size-5 text-muted-foreground/50 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all" />
                     </div>
-                    <div className="mt-2 h-px bg-gradient-to-r from-border via-border/50 to-transparent" />
+                    <div
+                      className={cn(
+                        'h-px bg-gradient-to-r from-border via-border/50 to-transparent',
+                        homepage ? 'mt-4' : 'mt-2',
+                      )}
+                    />
                   </a>
                 );
               })}
@@ -315,7 +359,8 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                 asChild
                 size="lg"
                 className={cn(
-                  'w-full h-14 text-base shadow-lg shadow-primary/15 dark:shadow-none transition-all',
+                  'w-full h-14 text-base shadow-lg transition-all',
+                  shadow,
                   mobileOpen
                     ? 'opacity-100 translate-y-0'
                     : 'opacity-0 translate-y-4',
@@ -336,7 +381,8 @@ export const Navigation = ({ isAuthenticated = false }: NavigationProps) => {
                   asChild
                   size="lg"
                   className={cn(
-                    'w-full h-14 text-base shadow-lg shadow-primary/15 dark:shadow-none transition-all',
+                    'w-full h-14 text-base shadow-lg transition-all',
+                    shadow,
                     mobileOpen
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-4',

@@ -13,6 +13,15 @@ type Collaborator = {
   isTyping: boolean;
 };
 
+const PROMPT_TEXT = `Write a reply to a customer of \${company_name}.
+
+Suggest a next step in a \${tone} tone and sign off as \${agent_name}.
+
+The customer wrote “\${ticket}”.`;
+
+const paragraphs = [...PROMPT_TEXT.matchAll(/[^\n]+/g)];
+const variables = [...PROMPT_TEXT.matchAll(/\$\{\w+\}/g)];
+
 const COLLABORATORS: Collaborator[] = [
   {
     id: 'sarah',
@@ -21,7 +30,7 @@ const COLLABORATORS: Collaborator[] = [
     bgColor: 'bg-rose-700',
     borderColor: 'border-rose-500',
     avatar: 'S',
-    cursorPosition: 0,
+    cursorPosition: variables[0].index,
     isTyping: false,
   },
   {
@@ -31,7 +40,7 @@ const COLLABORATORS: Collaborator[] = [
     bgColor: 'bg-sky-700',
     borderColor: 'border-sky-500',
     avatar: 'A',
-    cursorPosition: 0,
+    cursorPosition: variables[1].index,
     isTyping: false,
   },
   {
@@ -41,16 +50,10 @@ const COLLABORATORS: Collaborator[] = [
     bgColor: 'bg-amber-700',
     borderColor: 'border-amber-500',
     avatar: 'J',
-    cursorPosition: 0,
+    cursorPosition: variables[3].index,
     isTyping: false,
   },
 ];
-
-const PROMPT_TEXT = `You are a helpful customer support assistant for {{company_name}}.
-
-When a customer asks about {{topic}}, respond with empathy and provide clear, actionable solutions.
-
-Always maintain a {{tone}} tone and sign off as {{agent_name}}.`;
 
 type CollaborativeEditorDemoProps = {
   isVisible?: boolean;
@@ -62,7 +65,6 @@ export const CollaborativeEditorDemo = ({
   const clock = useDemoClock();
   const [collaborators, setCollaborators] =
     useState<Collaborator[]>(COLLABORATORS);
-  const [displayText, setDisplayText] = useState(PROMPT_TEXT);
   const cancelAnimation = useRef<(() => void) | null>(null);
   const hasStarted = useRef(false);
   const isAnimatingRef = useRef(false);
@@ -72,59 +74,24 @@ export const CollaborativeEditorDemo = ({
     if (isAnimatingRef.current) return; // Prevent double-start
     isAnimatingRef.current = true;
 
-    const textLength = PROMPT_TEXT.length;
-
-    // Initialize cursor positions
-    setCollaborators((prev) =>
-      prev.map((collab, idx) => ({
-        ...collab,
-        cursorPosition: [55, 130, textLength - 40][idx],
-      })),
-    );
-
     const moveCursors = () => {
       setCollaborators((prev) =>
-        prev.map((collab) => {
-          let newPosition = collab.cursorPosition;
+        prev.map((collab, index) => {
+          // Give each collaborator a paragraph so their labels stay apart.
+          const paragraph = paragraphs[index];
+          const start = paragraph.index + 5;
+          const end = paragraph.index + paragraph[0].length - 2;
           const movement = Math.random();
-
-          if (collab.id === 'sarah') {
-            // Sarah focuses on the beginning - variables area
-            if (movement < 0.3) {
-              newPosition = Math.min(newPosition + 1, 80);
-            } else if (movement < 0.5) {
-              newPosition = Math.max(newPosition - 1, 40);
-            } else {
-              // Jump to a variable
-              const variablePositions = [45, 78, 150, 200];
-              newPosition =
-                variablePositions[
-                  Math.floor(Math.random() * variablePositions.length)
-                ];
-            }
-          } else if (collab.id === 'alex') {
-            // Alex works in the middle section
-            if (movement < 0.4) {
-              newPosition = Math.min(newPosition + 2, 180);
-            } else if (movement < 0.6) {
-              newPosition = Math.max(newPosition - 1, 100);
-            } else {
-              newPosition = 100 + Math.floor(Math.random() * 80);
-            }
-          } else {
-            // Jordan focuses on the end
-            if (movement < 0.3) {
-              newPosition = Math.min(newPosition + 1, textLength - 10);
-            } else if (movement < 0.5) {
-              newPosition = Math.max(newPosition - 2, textLength - 80);
-            } else {
-              newPosition = textLength - 80 + Math.floor(Math.random() * 70);
-            }
-          }
+          const position =
+            movement < 0.3
+              ? collab.cursorPosition + 1
+              : movement < 0.5
+                ? collab.cursorPosition - 1
+                : start + Math.floor(Math.random() * (end - start));
 
           return {
             ...collab,
-            cursorPosition: Math.max(0, Math.min(newPosition, textLength)),
+            cursorPosition: Math.max(start, Math.min(position, end)),
             isTyping: Math.random() > 0.6,
           };
         }),
@@ -159,7 +126,6 @@ export const CollaborativeEditorDemo = ({
 
     // Reset state before starting
     setCollaborators(COLLABORATORS);
-    setDisplayText(PROMPT_TEXT);
 
     // Small delay to ensure state is settled before animation starts
     const cancelStart = clock.after(() => {
@@ -190,11 +156,17 @@ export const CollaborativeEditorDemo = ({
 
     // Process each cursor position
     for (const cursor of sortedCursors) {
-      const pos = cursor.cursorPosition;
+      // Keep each variable chip intact as collaborators move through it.
+      const variable = variables.find(
+        ({ index, 0: token }) =>
+          index < cursor.cursorPosition &&
+          cursor.cursorPosition < index + token.length,
+      );
+      const pos = variable?.index ?? cursor.cursorPosition;
 
       // Add text before this cursor
       if (pos > lastIndex) {
-        const textSegment = displayText.slice(lastIndex, pos);
+        const textSegment = PROMPT_TEXT.slice(lastIndex, pos);
         elements.push(
           <span key={`text-${lastIndex}`}>
             {renderTextSegment(textSegment)}
@@ -253,10 +225,10 @@ export const CollaborativeEditorDemo = ({
     }
 
     // Add remaining text
-    if (lastIndex < displayText.length) {
+    if (lastIndex < PROMPT_TEXT.length) {
       elements.push(
         <span key={`text-end`}>
-          {renderTextSegment(displayText.slice(lastIndex))}
+          {renderTextSegment(PROMPT_TEXT.slice(lastIndex))}
         </span>,
       );
     }
@@ -266,10 +238,10 @@ export const CollaborativeEditorDemo = ({
 
   // Render text segment with variable highlighting
   const renderTextSegment = (text: string) => {
-    const parts = text.split(/(\{\{[^}]+\}\})/g);
+    const parts = text.split(/(\$\{\w+\})/g);
     return parts.map((part, i) => {
-      if (part.startsWith('{{') && part.endsWith('}}')) {
-        const varName = part.slice(2, -2);
+      if (part.startsWith('${') && part.endsWith('}')) {
+        const varName = part.slice(2, -1);
         return (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: Static text segments with unique part content
@@ -330,10 +302,10 @@ export const CollaborativeEditorDemo = ({
 
       {/* Editor content */}
       <div className="p-4 h-[240px] overflow-hidden">
-        {/* System prompt label */}
+        {/* User prompt label */}
         <div className="flex items-center gap-2 text-muted-foreground text-[10px] mb-3">
           <span className="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium">
-            SYSTEM
+            USER
           </span>
           <span>prompt</span>
         </div>
@@ -347,18 +319,18 @@ export const CollaborativeEditorDemo = ({
       {/* Bottom bar */}
       <div className="flex items-center justify-between px-3 py-2 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-          <span>4 variables</span>
-          <span className="text-emerald-500 flex items-center gap-1">
+          <span>{variables.length} variables</span>
+          <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
             <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
             All changes saved
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px]">
-            v2.3
+          <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px]">
+            v2.3.0
           </span>
-          <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-[10px]">
-            Published
+          <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400 text-[10px]">
+            Draft
           </span>
         </div>
       </div>

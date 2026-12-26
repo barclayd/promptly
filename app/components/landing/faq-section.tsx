@@ -105,26 +105,37 @@ const faqs = [
 export const FAQSection = () => (
   <section id="faq" className="py-24 lg:py-32" aria-labelledby="faq-heading">
     <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-      <AnimatedWrapper className="text-center mb-12">
+      <AnimatedWrapper className="text-center mb-16">
         <h2
           id="faq-heading"
-          className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight"
+          className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight mb-4"
         >
           Frequently asked questions
         </h2>
+        <p className="text-lg text-muted-foreground">
+          Everything you need to know about Promptly.
+        </p>
       </AnimatedWrapper>
-      {faqs.map(({ question, answer }, index) => (
-        <details key={question} open={index === 0} className="group border-b">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-6 font-medium [&::-webkit-details-marker]:hidden">
-            {question}
-            <IconChevronDown
-              className="size-4 shrink-0 motion-safe:transition-transform group-open:rotate-180"
-              aria-hidden="true"
-            />
-          </summary>
-          <p className="pb-6 leading-relaxed text-muted-foreground">{answer}</p>
-        </details>
-      ))}
+      <AnimatedWrapper delay={200} className="w-full">
+        {faqs.map(({ question, answer }) => (
+          <details
+            key={question}
+            name="faq"
+            className="group border-b border-border/50"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-6 text-left text-base font-medium [&::-webkit-details-marker]:hidden">
+              {question}
+              <IconChevronDown
+                className="size-4 shrink-0 text-muted-foreground motion-safe:transition-transform duration-200 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <p className="pb-6 text-sm leading-relaxed text-muted-foreground">
+              {answer}
+            </p>
+          </details>
+        ))}
+      </AnimatedWrapper>
     </div>
   </section>
 );

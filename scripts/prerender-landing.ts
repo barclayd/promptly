@@ -17,13 +17,17 @@ const criticalCssOptions = {
   fonts: false,
   logLevel: 'warn',
 } satisfies Options;
-const homepageCss = new Beasties(criticalCssOptions);
+// Beasties misses these Tailwind selectors for button padding and icons.
+const buttonRules = [/:has\(>svg\)/, /&_svg/];
+const homepageCss = new Beasties({
+  ...criticalCssOptions,
+  // Keep the badge icon, overlapping avatars and demo fields in place.
+  allowRules: [...buttonRules, /&\\>svg/, /\.-space-x-2>/, /\.space-y-2\\\.5>/],
+});
 const contentCss = new Beasties({
   ...criticalCssOptions,
-  // Beasties misses these Tailwind selectors for buttons, spacing and prose.
   allowRules: [
-    /:has\(>svg\)/,
-    /&_svg/,
+    ...buttonRules,
     /\.space-y-(?:2|3|4|5|12)>/,
     /\.divide-y>/,
     /&_(?:a|code|h2|p_a|li|ul|ol|pre|p_code|strong|blockquote)\\\]/,

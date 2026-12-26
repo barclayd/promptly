@@ -15,21 +15,22 @@ import { MultiLanguageIdeDemo } from './multi-language-ide-demo';
 const solutionTabs = [
   {
     value: 'editors',
-    label: 'For writers',
+    label: 'For Editors',
     icon: IconPencil,
-    badge: 'Editor',
+    badge: 'No code',
     headline: 'Write prompts like documents',
     description:
       'Refine the instructions your model reads. Try a few different customer requests to check where the wording works and where it needs another pass.',
     benefits: [
       'Add variables to a prompt',
       'Test a draft with sample inputs',
+      'Edit a shared draft with your team',
       'Compare versions before publishing',
     ],
   },
   {
     value: 'developers',
-    label: 'For developers',
+    label: 'For Developers',
     icon: IconCode,
     badge: 'TypeScript',
     headline: 'Keep a stable prompt ID in your app',
@@ -38,7 +39,7 @@ const solutionTabs = [
         Generate types for your template variables and fetch a version with the{' '}
         <a
           href="https://docs.promptlycms.com/guides/fetching-prompts/"
-          className="text-indigo-700 dark:text-indigo-300 underline underline-offset-4"
+          className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
         >
           TypeScript SDK
         </a>
@@ -46,23 +47,25 @@ const solutionTabs = [
       </>
     ),
     benefits: [
+      'Get autocomplete for template variables',
       'Pass model settings to the Vercel AI SDK',
       'Validate prompt inputs with Zod schemas',
       'Pin a version for a repeatable test',
     ],
   },
   {
-    value: 'product',
-    label: 'For product managers',
+    value: 'business',
+    label: 'For Business',
     icon: IconBriefcase,
-    badge: 'Testing',
-    headline: 'Review changes against the same request',
+    badge: 'Insights',
+    headline: 'Estimate the cost of each reply',
     description:
-      'Give the team a set of sample inputs for a feature. Review how each prompt handles them before deciding which version to publish.',
+      'Test a support ticket with your team. Use the token counts and your chosen model’s rates to estimate what a month of replies could cost.',
     benefits: [
       'Review a shared draft',
       'Compare replies on the same ticket',
-      'Estimate model costs using token counts',
+      'Check input and output costs',
+      'Estimate costs at different volumes',
     ],
   },
 ];
@@ -82,7 +85,7 @@ export const SolutionSection = () => {
             variant="outline"
             className="mb-4 px-3 py-1.5 bg-emerald-500/10 border-emerald-200 dark:border-emerald-800"
           >
-            <span className="text-emerald-600 dark:text-emerald-400">
+            <span className="text-emerald-700 dark:text-emerald-400">
               The solution
             </span>
           </Badge>
@@ -103,7 +106,7 @@ export const SolutionSection = () => {
             className="w-full"
             onValueChange={setActiveTab}
           >
-            <TabsList className="w-full max-w-2xl mx-auto grid grid-cols-3 h-auto p-1 mb-12">
+            <TabsList className="w-full max-w-md mx-auto grid grid-cols-3 h-auto p-1 mb-12">
               {solutionTabs.map((tab) => (
                 <TabsTrigger
                   key={tab.value}
@@ -112,7 +115,7 @@ export const SolutionSection = () => {
                   className="flex min-h-11 items-center gap-2 py-2.5 data-[state=active]:shadow-md"
                 >
                   <tab.icon aria-hidden="true" className="size-4" />
-                  <span className="hidden md:inline">{tab.label}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -173,22 +176,37 @@ const TabVisual = ({ tab, isActive }: { tab: string; isActive: boolean }) => {
   }
 
   return (
-    <div className="rounded-2xl border bg-card p-6 shadow-xl shadow-black/5 dark:shadow-black/20">
-      <p className="text-sm font-medium text-muted-foreground">Sample input</p>
-      <p className="pt-2 pb-5">
-        My delivery was due yesterday. What should I do?
-      </p>
-      <p className="border-t pt-5 text-sm font-medium text-muted-foreground">
-        Published reply
-      </p>
-      <p className="pt-2 pb-5">Sorry your delivery is late.</p>
-      <p className="border-t pt-5 text-sm font-medium text-indigo-700 dark:text-indigo-300">
-        Draft reply
-      </p>
-      <p className="pt-2">
-        Sorry your delivery is late. Could you send your order number so we can
-        check the tracking?
-      </p>
+    <div className="rounded-2xl border border-border/50 bg-card shadow-xl shadow-black/5 dark:shadow-black/20 overflow-hidden">
+      <div className="p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium">Example cost estimate</span>
+          <span className="text-xs text-muted-foreground">10,000 replies</span>
+        </div>
+        <div className="space-y-4">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-3xl font-bold">$12.50</p>
+              <p className="text-sm text-muted-foreground">Estimated total</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                $0.00125
+              </p>
+              <p className="text-xs text-muted-foreground">per reply</p>
+            </div>
+          </div>
+          {/* Mini chart visualization */}
+          <div aria-hidden="true" className="flex items-end gap-1 h-16">
+            {[40, 65, 45, 80, 55, 70, 50].map((height) => (
+              <div
+                key={height}
+                className="flex-1 rounded-t bg-indigo-500/20 dark:bg-indigo-400/20"
+                style={{ height: `${height}%` }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

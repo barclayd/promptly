@@ -45,7 +45,7 @@ export const AnimatedVersionHistory = () => {
           </span>
           <span
             className={cn(
-              'text-[10px] text-emerald-500 font-medium px-1.5 py-0.5 rounded',
+              'text-[10px] text-emerald-700 dark:text-emerald-400 font-medium px-1.5 py-0.5 rounded',
               showLivePulse && 'animate-live-pulse',
             )}
           >
@@ -74,7 +74,7 @@ export const AnimatedVersionHistory = () => {
                 <span
                   className={cn(
                     isLatestVisible
-                      ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                      ? 'text-emerald-700 dark:text-emerald-400 font-medium'
                       : 'text-muted-foreground',
                   )}
                 >

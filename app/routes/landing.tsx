@@ -1,12 +1,15 @@
+import { AudienceSection } from '~/components/landing/audience-section';
+import { CostSection } from '~/components/landing/cost-section';
 import { FAQSection } from '~/components/landing/faq-section';
 import { FeaturesGridSection } from '~/components/landing/features-grid-section';
 import { FooterSection } from '~/components/landing/footer-section';
 import { HeroSection } from '~/components/landing/hero-section';
 import { HowItWorksSection } from '~/components/landing/how-it-works-section';
 import { Navigation } from '~/components/landing/navigation';
+import { PainPointsSection } from '~/components/landing/pain-points-section';
 import { PricingSection } from '~/components/landing/pricing-section';
-import { PromptExample } from '~/components/landing/prompt-example';
 import { ShowreelSection } from '~/components/landing/showreel-section';
+import { SocialProofSection } from '~/components/landing/social-proof-section';
 import { SolutionSection } from '~/components/landing/solution-section';
 import { getAuth } from '~/lib/auth.server';
 import { marketingMeta } from '~/lib/marketing';
@@ -55,16 +58,19 @@ export const meta = () => [
 
 const Landing = ({ loaderData }: Route.ComponentProps) => (
   <div className="min-h-screen bg-background overflow-x-hidden">
-    <Navigation isAuthenticated={loaderData.isAuthenticated} />
+    <Navigation homepage isAuthenticated={loaderData.isAuthenticated} />
     {/* Keep the static export complete. A streaming Suspense boundary would
         leave content in a hidden container until its reveal script runs. */}
     <main>
       <HeroSection />
-      <PromptExample />
+      <PainPointsSection />
       <SolutionSection />
       <ShowreelSection />
       <FeaturesGridSection />
       <HowItWorksSection />
+      <AudienceSection />
+      <CostSection />
+      <SocialProofSection />
       <PricingSection />
       <FAQSection />
     </main>
