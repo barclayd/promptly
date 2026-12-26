@@ -6,12 +6,6 @@ export type PaperStackProps = React.HTMLAttributes<HTMLDivElement> & {
   content?: string;
 };
 
-const stripHtml = (html: string): string =>
-  html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
 export const PaperStack = ({
   className,
   title,
@@ -37,7 +31,7 @@ export const PaperStack = ({
         )}
         {content && (
           <p className="line-clamp-4 leading-tight text-[0.55rem] text-gray-500 break-words">
-            {stripHtml(content)}
+            {content}
           </p>
         )}
       </div>

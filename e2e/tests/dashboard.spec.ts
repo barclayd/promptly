@@ -42,7 +42,7 @@ test('dashboard previews the latest available composer and prefers its highest p
     ]);
     expect(await preview()).toEqual({
       name: 'Composer name',
-      content: '<p>Hello</p>',
+      content: 'Hello',
     });
 
     await db
@@ -54,6 +54,19 @@ test('dashboard previews the latest available composer and prefers its highest p
       name: 'Composer name',
       content: 'Highest version',
     });
+
+    const update = db.prepare(
+      "UPDATE composer_version SET content = ? WHERE id = 'v2'",
+    );
+    const prefix = 'a'.repeat(249);
+    await update
+      .bind(
+        `<p data-id="${'x'.repeat(500)}">   Hello\n<strong>${prefix}🦊${'z'.repeat(5000)}</strong></p>`,
+      )
+      .run();
+    expect((await preview())?.content).toBe(`Hello ${prefix}🦊`);
+    await update.bind('<p>  <br> </p>').run();
+    expect((await preview())?.content).toBe('');
     await db
       .prepare(
         "UPDATE composer SET deleted_at = 50 WHERE id IN ('composer', 'older')",
