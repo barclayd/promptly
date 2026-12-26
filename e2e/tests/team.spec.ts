@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { orgContext, userContext } from '../../app/context';
 import { loader } from '../../app/routes/team';
 import { expect, test } from '../fixtures/base';
@@ -7,7 +8,9 @@ import {
   withSocialAuth,
 } from '../fixtures/social-auth';
 
-test('team lists large rosters and pending invitations only for current members', async () => {
+test('team lists large rosters and pending invitations only for current members', async ({
+  page,
+}) => {
   await withSocialAuth(async ({ context, db }) => {
     context.set(userContext, {
       id: 'existing-user',
@@ -56,6 +59,25 @@ test('team lists large rosters and pending invitations only for current members'
 
     const team = await load();
     expect(team.members).toHaveLength(251);
+    // Render with Bun to avoid Playwright's JSX transform for component fixtures.
+    await page.setContent(
+      execFileSync(
+        'bun',
+        [
+          '-e',
+          `
+      import { createElement } from 'react';
+      import { renderToStaticMarkup } from 'react-dom/server';
+      import { TeamMembersTable } from './app/components/team-members-table';
+      console.log(renderToStaticMarkup(createElement(TeamMembersTable, await Bun.stdin.json())));
+    `,
+        ],
+        { input: JSON.stringify(team), encoding: 'utf8' },
+      ),
+    );
+    await expect(page.locator('tbody tr')).toHaveCount(25);
+    await expect(page.getByRole('searchbox')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show all' })).toBeVisible();
     expect(team.members.find((m) => m.id === 'staff-250')).toMatchObject({
       role: 'admin',
       createdAt: new Date('2025-01-01T00:00:00Z'),
