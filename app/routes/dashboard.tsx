@@ -31,21 +31,27 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
 
   const db = context.get(cloudflareContext).env.promptly;
 
+  // Only sort versions for the latest composer that has a preview.
   const result = await db
     .prepare(
       `SELECT c.name, cv.content
-       FROM composer c
-       JOIN composer_version cv ON cv.composer_id = c.id
-         AND cv.id = (
-           SELECT id FROM composer_version
-           WHERE composer_id = c.id
-           ORDER BY major DESC, minor DESC, patch DESC
-           LIMIT 1
-         )
-       WHERE c.organization_id = ?
-         AND c.deleted_at IS NULL
-       ORDER BY c.updated_at DESC
-       LIMIT 1`,
+       FROM (
+         SELECT id, name FROM composer
+         WHERE organization_id = ? AND deleted_at IS NULL
+           AND EXISTS (
+             SELECT 1 FROM composer_version
+             WHERE composer_id = composer.id
+             LIMIT 1
+           )
+         ORDER BY updated_at DESC
+         LIMIT 1
+       ) c
+       JOIN composer_version cv ON cv.id = (
+         SELECT id FROM composer_version
+         WHERE composer_id = c.id
+         ORDER BY major DESC, minor DESC, patch DESC
+         LIMIT 1
+       )`,
     )
     .bind(org.organizationId)
     .first<{ name: string; content: string | null }>();
