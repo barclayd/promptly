@@ -15,6 +15,7 @@ test('dashboard previews the latest available composer and prefers its highest p
       organizationId: 'workspace',
       organizationName: 'Workspace',
       organizationSlug: 'workspace',
+      memberRole: 'owner',
     });
     const url = new URL('https://app.promptly.test/dashboard');
     const preview = async () =>

@@ -1,7 +1,12 @@
 import { type MiddlewareFunction, redirect } from 'react-router';
-import { authContext, orgContext, sessionContext } from '~/context';
+import {
+  authContext,
+  cloudflareContext,
+  orgContext,
+  sessionContext,
+} from '~/context';
 import { isMarketingPath } from '~/lib/marketing';
-import { getActiveOrganizationWithAuth } from '~/lib/org.server';
+import { getActiveOrganization } from '~/lib/org.server';
 
 const publicRoutes = [
   '/login',
@@ -31,26 +36,26 @@ export const orgMiddleware: MiddlewareFunction<Response> = async ({
     return;
   }
 
-  // Use cached auth instance from authMiddleware
-  const auth = context.get(authContext);
-  const org = await getActiveOrganizationWithAuth(auth, request.headers);
-
-  if (org) {
-    context.set(orgContext, {
-      organizationId: org.id,
-      organizationName: org.name,
-      organizationSlug: org.slug,
-    });
-    return;
-  }
-
-  // Use cached session from authMiddleware
   const session = context.get(sessionContext);
+  if (!session?.user) return;
 
-  if (session?.user) {
-    // Authenticated but no org - redirect to onboarding
-    throw redirect('/onboarding/setup-workspace');
+  // The session selects a preferred workspace. Current membership determines access.
+  const activeId = session.session.activeOrganizationId ?? null;
+  const org = await getActiveOrganization(
+    context.get(cloudflareContext).env.promptly,
+    session.user.id,
+    activeId,
+  );
+
+  if (activeId && org?.organizationId !== activeId) {
+    // Preserve Better Auth's cleanup when the active membership was revoked.
+    await context.get(authContext).api.setActiveOrganization({
+      body: { organizationId: null },
+      headers: request.headers,
+      asResponse: true,
+    });
   }
 
-  // Not authenticated - let the route handle it (will likely redirect to login)
+  if (!org) throw redirect('/onboarding/setup-workspace');
+  context.set(orgContext, org);
 };

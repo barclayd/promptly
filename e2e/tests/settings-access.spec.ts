@@ -55,6 +55,7 @@ test('Settings respects workspace permissions without blocking MCP for non-owner
       organizationId: 'team',
       organizationName: 'Team',
       organizationSlug: 'team',
+      memberRole: 'owner',
     });
     const url = new URL('/settings?tab=mcp', socialAuthOrigin);
     const load = () =>
