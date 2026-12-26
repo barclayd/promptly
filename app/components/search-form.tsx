@@ -16,6 +16,7 @@ export const SearchForm = ({
   return (
     <button
       type="button"
+      aria-label="Search"
       onClick={() => setOpen(true)}
       className={cn(
         'inline-flex h-8 items-center justify-between gap-2 rounded-md border border-input bg-muted/40 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground shrink-0',

@@ -32,32 +32,55 @@ export interface RecentPrompt {
 
 type PromptInfo = Omit<RecentPrompt, 'lastSeenAt'>;
 
-const getRecentsFromStorage = (): RecentPrompt[] => {
-  if (typeof window === 'undefined') return [];
+const getSnapshot = () => {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? JSON.parse(stored) : [];
+    return localStorage.getItem(STORAGE_KEY) ?? '[]';
+  } catch {
+    return '[]';
+  }
+};
+
+const parseRecents = (stored: string): RecentPrompt[] => {
+  try {
+    const entries = JSON.parse(stored);
+    if (!Array.isArray(entries)) return [];
+    return entries.filter(
+      (entry) =>
+        typeof entry?.promptName === 'string' &&
+        typeof entry.url === 'string' &&
+        /^\/(prompts|snippets|composers)\/[\w-]+$/.test(entry.url) &&
+        typeof entry.folderName === 'string' &&
+        (entry.version == null || typeof entry.version === 'string'),
+    );
   } catch {
     return [];
   }
 };
 
+const writeRecents = (entries: RecentPrompt[]) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Recents are optional when storage is blocked or full.
+    return;
+  }
+  window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+};
+
 const addRecentToStorage = (prompt: PromptInfo) => {
-  const current = getRecentsFromStorage();
+  const current = parseRecents(getSnapshot());
   const filtered = current.filter((r) => r.url !== prompt.url);
   const updated = [{ ...prompt, lastSeenAt: Date.now() }, ...filtered].slice(
     0,
     MAX_RECENTS,
   );
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+  writeRecents(updated);
 };
 
 const removeRecentFromStorage = (url: string) => {
-  const current = getRecentsFromStorage();
+  const current = parseRecents(getSnapshot());
   const updated = current.filter((r) => r.url !== url);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+  writeRecents(updated);
 };
 
 // Parse resource URL to extract id and type
@@ -85,7 +108,7 @@ const fetchPromptInfo = async (
   try {
     const response = await fetch(`/api/prompt-info?promptId=${promptId}`);
     if (!response.ok) return null;
-    return response.json();
+    return await response.json();
   } catch {
     return null;
   }
@@ -196,10 +219,6 @@ const subscribe = (callback: () => void) => {
   return () => window.removeEventListener('storage', callback);
 };
 
-const getSnapshot = () => {
-  return localStorage.getItem(STORAGE_KEY) ?? '[]';
-};
-
 const getServerSnapshot = () => '[]';
 
 export const useRecents = () => {
@@ -212,17 +231,8 @@ export const useRecents = () => {
     getServerSnapshot,
   );
 
-  const recents: RecentPrompt[] = (() => {
-    try {
-      return JSON.parse(recentsJson);
-    } catch {
-      return [];
-    }
-  })();
-
-  const removeRecent = (url: string) => {
-    removeRecentFromStorage(url);
+  return {
+    recents: parseRecents(recentsJson),
+    removeRecent: removeRecentFromStorage,
   };
-
-  return { recents, removeRecent };
 };

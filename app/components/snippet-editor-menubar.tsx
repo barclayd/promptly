@@ -26,6 +26,7 @@ import {
   MenubarTrigger,
 } from '~/components/ui/menubar';
 import { useSnippetUndoRedo } from '~/hooks/use-snippet-undo-redo';
+import { copyText } from '~/lib/clipboard';
 
 type SnippetEditorMenubarProps = {
   snippet: { id: string; name: string; description: string };
@@ -82,11 +83,11 @@ export const SnippetEditorMenubar = ({
 
   const handleCopyLink = async () => {
     const url = `${window.location.origin}${location.pathname}`;
-    await navigator.clipboard.writeText(url);
+    await copyText(url);
   };
 
   const handleCopySnippetId = async () => {
-    await navigator.clipboard.writeText(snippet.id);
+    if (!(await copyText(snippet.id))) return;
     toast.success('Snippet ID copied to clipboard', {
       position: 'bottom-center',
     });

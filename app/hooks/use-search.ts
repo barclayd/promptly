@@ -1,32 +1,23 @@
-import { useState } from 'react';
-
-let listenerSetup = false;
-const setOpenRef: { current: ((open: boolean) => void) | null } = {
-  current: null,
-};
-const openRef: { current: boolean } = { current: false };
-
-const setupKeyboardListener = () => {
-  if (typeof window === 'undefined') return;
-  if (listenerSetup) return;
-  listenerSetup = true;
-
-  document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-      e.preventDefault();
-      setOpenRef.current?.(!openRef.current);
-    }
-  });
-};
+import { useEffect, useState } from 'react';
 
 export const useSearch = () => {
   const [open, setOpen] = useState(false);
 
-  // Keep the refs updated with the latest values
-  setOpenRef.current = setOpen;
-  openRef.current = open;
-
-  setupKeyboardListener();
+  useEffect(() => {
+    const toggle = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+        event.preventDefault();
+        if (!event.repeat) setOpen((previous) => !previous);
+      }
+    };
+    const close = () => setOpen(false);
+    document.addEventListener('keydown', toggle);
+    window.addEventListener('popstate', close);
+    return () => {
+      document.removeEventListener('keydown', toggle);
+      window.removeEventListener('popstate', close);
+    };
+  }, []);
 
   return { open, setOpen };
 };

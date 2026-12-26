@@ -1,12 +1,24 @@
-import { data, redirect, useFetcher, useSearchParams } from 'react-router';
+import {
+  data,
+  redirect,
+  useFetcher,
+  useLocation,
+  useSearchParams,
+} from 'react-router';
 import { z } from 'zod';
 import { LoginForm } from '~/components/login-form';
+import { PasswordRecovery } from '~/components/password-recovery';
 import { sessionContext } from '~/context';
 import { getAuth } from '~/lib/auth.server';
 import {
   forwardAuthCookies,
   toRequestCookieHeader,
 } from '~/lib/auth-cookies.server';
+import {
+  authFormError,
+  submitAuthForm,
+  useAuthReturnPath,
+} from '~/lib/auth-form';
 import { getRedirectTarget } from '~/lib/redirect';
 import { loginSchema } from '~/lib/validations/auth';
 import type { Route } from './+types/login';
@@ -14,6 +26,7 @@ import type { Route } from './+types/login';
 // biome-ignore lint/correctness/noEmptyPattern: react router default
 export const meta = ({}: Route.MetaArgs) => [
   { title: 'Promptly' },
+  { name: 'referrer', content: 'no-referrer' },
   {
     name: 'description',
     content: 'Login | The prompt CMS for teams building with AI',
@@ -29,6 +42,8 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   }
   return null;
 };
+
+export const clientAction = submitAuthForm;
 
 export const action = async ({ request, context }: Route.ActionArgs) => {
   const formData = await request.formData();
@@ -59,46 +74,66 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
       asResponse: true,
     });
 
+    if (response.status === 429)
+      return authFormError(
+        'Too many attempts. Please wait and try again.',
+        429,
+      );
+    if (!response.ok && response.status < 500)
+      return authFormError('Invalid email or password.', 400);
     const cookieHeader = toRequestCookieHeader(response);
+    if (!response.ok || !cookieHeader)
+      return authFormError('Sign-in is unavailable. Please try again.');
 
-    if (cookieHeader) {
-      const orgsResponse = await auth.api.listOrganizations({
+    const orgsResponse = await auth.api.listOrganizations({
+      headers: { Cookie: cookieHeader },
+    });
+
+    if (orgsResponse && orgsResponse.length > 0) {
+      await auth.api.setActiveOrganization({
+        body: { organizationId: orgsResponse[0].id },
         headers: { Cookie: cookieHeader },
       });
-
-      if (orgsResponse && orgsResponse.length > 0) {
-        await auth.api.setActiveOrganization({
-          body: { organizationId: orgsResponse[0].id },
-          headers: { Cookie: cookieHeader },
-        });
-      }
     }
-
     return redirect(target, {
       headers: forwardAuthCookies(response),
     });
-  } catch (error) {
-    console.error('Login error:', error);
-
-    const message =
-      error instanceof Error ? error.message : 'Invalid email or password';
-    return data({ errors: { email: [message] } }, { status: 400 });
+  } catch {
+    return authFormError('Sign-in is unavailable. Please try again.');
   }
 };
 
 const Login = () => {
   const fetcher = useFetcher();
   const [searchParams] = useSearchParams();
-  const redirectTo = searchParams.get('redirectTo');
+  const mode = searchParams.get('mode');
+  const { state } = useLocation();
+  const redirectTo = useAuthReturnPath(searchParams.get('redirectTo'));
 
   return (
     <div className="bg-muted flex min-h-svh flex-col items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm md:max-w-4xl">
-        <LoginForm
-          fetcher={fetcher}
-          redirectTo={redirectTo}
-          authError={searchParams.get('error')}
-        />
+        {mode === 'forgot' || mode === 'reset' ? (
+          <PasswordRecovery
+            key={mode}
+            reset={mode === 'reset'}
+            token={searchParams.get('error') ? null : searchParams.get('token')}
+            redirectTo={redirectTo}
+          />
+        ) : (
+          <>
+            {state?.passwordUpdated && (
+              <p role="status" className="mb-4 text-center text-sm">
+                Password updated. Sign in with your new password.
+              </p>
+            )}
+            <LoginForm
+              fetcher={fetcher}
+              redirectTo={redirectTo}
+              authError={searchParams.get('error')}
+            />
+          </>
+        )}
       </div>
     </div>
   );

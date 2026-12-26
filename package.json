@@ -17,6 +17,7 @@
     "db:migrate:local": "wrangler d1 migrations apply promptly --local",
     "db:migrate:prod": "wrangler d1 migrations apply promptly --remote",
     "test:e2e": "playwright test",
+    "test:reliability": "playwright test -c playwright.reliability.config.ts",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed"
   },
@@ -144,5 +145,8 @@
     "prosemirror-model": "^1.25.7",
     "prosemirror-transform": "^1.12.0",
     "prosemirror-view": "^1.41.8"
+  },
+  "patchedDependencies": {
+    "react-router@8.3.1": "patches/react-router@8.3.1.patch"
   }
 }

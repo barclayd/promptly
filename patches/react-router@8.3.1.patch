@@ -1,0 +1,36 @@
+diff --git a/dist/development/lib/dom/lib.js b/dist/development/lib/dom/lib.js
+index 5ecb23a184a62b03338b862958a00e7d290f030f..93ec4f66ea3fab0ac6b535321738b7bafe0dbb09 100644
+--- a/dist/development/lib/dom/lib.js
++++ b/dist/development/lib/dom/lib.js
+@@ -561,8 +561,12 @@ function ScrollRestoration({ getKey, storageKey, ...props }) {
+ 			let storedY = JSON.parse(sessionStorage.getItem(storageKey) || "{}")[restoreKey || window.history.state.key];
+ 			if (typeof storedY === "number") window.scrollTo(0, storedY);
+ 		} catch (error) {
++			try {
++				sessionStorage.removeItem(storageKey);
++			} catch {
++				return;
++			}
+ 			console.error(error);
+-			sessionStorage.removeItem(storageKey);
+ 		}
+ 	}).toString();
+ 	if (props.nonce == null && remixContext?.nonce) props.nonce = remixContext.nonce;
+diff --git a/dist/production/lib/dom/lib.js b/dist/production/lib/dom/lib.js
+index 5ecb23a184a62b03338b862958a00e7d290f030f..93ec4f66ea3fab0ac6b535321738b7bafe0dbb09 100644
+--- a/dist/production/lib/dom/lib.js
++++ b/dist/production/lib/dom/lib.js
+@@ -561,8 +561,12 @@ function ScrollRestoration({ getKey, storageKey, ...props }) {
+ 			let storedY = JSON.parse(sessionStorage.getItem(storageKey) || "{}")[restoreKey || window.history.state.key];
+ 			if (typeof storedY === "number") window.scrollTo(0, storedY);
+ 		} catch (error) {
++			try {
++				sessionStorage.removeItem(storageKey);
++			} catch {
++				return;
++			}
+ 			console.error(error);
+-			sessionStorage.removeItem(storageKey);
+ 		}
+ 	}).toString();
+ 	if (props.nonce == null && remixContext?.nonce) props.nonce = remixContext.nonce;

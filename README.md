@@ -42,3 +42,18 @@ bun run dev
 ```
 
 Open [localhost:5173](http://localhost:5173). With the dev server running, run `bun run lint`, `bun run typecheck` and `bun run test:e2e`. See [deployment](docs/deployment.md) for the production build, static export and checks, and [search measurement](docs/seo.md) for the release checklist.
+
+### Check app reliability
+
+Use the local D1 test workspace and the test account in `e2e/helpers/test-data.ts`. Keep external delivery keys unset. The focused suite runs sign-in, recovery, navigation, search, editing and theme checks in Chromium, Firefox and WebKit with retries disabled.
+
+```sh
+bunx playwright install chromium firefox webkit
+bun run test:reliability
+```
+
+Run a single browser with `bun run test:reliability --project=webkit`. The suite starts or reuses the local server. If you set `PLAYWRIGHT_PORT`, use the same port in the local `BETTER_AUTH_URL`. The full Chromium suite still runs with `bun run test:e2e`.
+
+### Build public pages
+
+Install [uv](https://docs.astral.sh/uv/) on the machine running the public export. Check `uv --version` before following the [Pages build steps](docs/deployment.md). `bun run prerender` uses uv to run the pinned font tools and generate a smaller Inter font from the exported content.

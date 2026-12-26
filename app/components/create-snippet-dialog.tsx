@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Form, useActionData, useLocation, useNavigation } from 'react-router';
+import { useFetcher, useLocation } from 'react-router';
 import { Button } from '~/components/ui/button';
 import {
   Dialog,
@@ -18,7 +18,7 @@ import { Label } from '~/components/ui/label';
 import { Textarea } from '~/components/ui/textarea';
 
 type ActionData = {
-  errors?: { name?: string[]; description?: string[] };
+  errors?: { name?: string[]; description?: string[]; _form?: string[] };
 };
 
 type CreateSnippetDialogProps = {
@@ -32,20 +32,24 @@ export const CreateSnippetDialog = ({
   open: controlledOpen,
   onOpenChange,
 }: CreateSnippetDialogProps) => {
-  const actionData = useActionData<ActionData>();
-  const navigation = useNavigation();
+  const fetcher = useFetcher<ActionData>();
   const location = useLocation();
   const [internalOpen, setInternalOpen] = useState(false);
   const dialogOpen = controlledOpen ?? internalOpen;
   const setDialogOpen = onOpenChange ?? setInternalOpen;
-  const errors = actionData?.errors;
-  const isSubmitting = navigation.state === 'submitting';
+  const isSubmitting = fetcher.state !== 'idle';
+  const errors = isSubmitting ? undefined : fetcher.data?.errors;
+  const changeOpen = (next: boolean) => {
+    if (isSubmitting) return;
+    if (!next) fetcher.reset();
+    setDialogOpen(next);
+  };
 
   return (
-    <Dialog key={location.key} open={dialogOpen} onOpenChange={setDialogOpen}>
+    <Dialog key={location.key} open={dialogOpen} onOpenChange={changeOpen}>
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent className="sm:max-w-106.25">
-        <Form method="post" action="/api/snippets/create">
+        <fetcher.Form method="post" action="/api/snippets/create">
           <DialogHeader>
             <DialogTitle>Create a new snippet</DialogTitle>
             <DialogDescription>
@@ -57,6 +61,7 @@ export const CreateSnippetDialog = ({
             <div className="grid gap-2">
               <Label htmlFor="snippet-name">Name</Label>
               <Input
+                disabled={isSubmitting}
                 id="snippet-name"
                 name="name"
                 placeholder="e.g. Brand Voice Guidelines"
@@ -71,6 +76,7 @@ export const CreateSnippetDialog = ({
                 Description (optional)
               </Label>
               <Textarea
+                disabled={isSubmitting}
                 id="snippet-description"
                 name="description"
                 rows={3}
@@ -83,9 +89,14 @@ export const CreateSnippetDialog = ({
               )}
             </div>
           </div>
+          {errors?._form && (
+            <p role="alert" className="text-destructive text-sm">
+              {errors._form[0]}
+            </p>
+          )}
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline" type="button">
+              <Button variant="outline" type="button" disabled={isSubmitting}>
                 Cancel
               </Button>
             </DialogClose>
@@ -93,7 +104,7 @@ export const CreateSnippetDialog = ({
               {isSubmitting ? 'Creating...' : 'Create'}
             </Button>
           </DialogFooter>
-        </Form>
+        </fetcher.Form>
       </DialogContent>
     </Dialog>
   );

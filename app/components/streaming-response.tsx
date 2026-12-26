@@ -9,6 +9,7 @@ import {
   ItemDescription,
   ItemMedia,
 } from '~/components/ui/item';
+import { copyText } from '~/lib/clipboard';
 import { cn } from '~/lib/utils';
 
 interface StreamingResponseProps {
@@ -31,8 +32,9 @@ export const StreamingResponse = ({
 
   const handleCopy = async () => {
     if (!text) return;
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
+    const success = await copyText(text);
+    setCopied(success);
+    if (!success) return;
     setTimeout(() => setCopied(false), 5000);
   };
 

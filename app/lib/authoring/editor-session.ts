@@ -60,7 +60,17 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
       operation === 'save' || operation === 'restore'
         ? `/api/authoring/${operation}`
         : `/api/${initial.kind}s/${operation}`;
-    const response = await fetch(endpoint, { method: 'POST', body: form });
+    // A tab can close while an autosave is already in flight. Keep small
+    // saves alive, leaving room under the 64 KiB limit for FormData headers.
+    const keepalive =
+      initial.kind === 'prompt' &&
+      operation === 'save' &&
+      new Blob([fields.patch]).size < 60 * 1024;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      body: form,
+      keepalive,
+    });
     const result = (await response.json()) as BrowserAuthoringResponse;
     if (result.status === 'conflict') return { status: 'conflict' };
     if (result.status === 'rejected')
@@ -305,6 +315,18 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
           if (Object.keys(changes).length) stage(changes);
         });
 
+  const recordRemoteRevision = () => {
+    remoteGeneration++;
+    // Undo snapshots contain the entire prompt. Replaying one after a remote
+    // revision would autosave stale values over the collaborator's changes.
+    if (
+      bound &&
+      initial.kind === 'prompt' &&
+      usePromptEditorStore.getState()._promptId === initial.id
+    )
+      usePromptEditorStore.temporal.getState().clear();
+  };
+
   const receiveRemoteDocument = (document: BrowserAuthoringDocument) => {
     if (
       document.id !== initial.id ||
@@ -317,7 +339,7 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
     documents.set(document.revision, document);
     coordinator.receiveRemote(document);
     if (coordinator.getSnapshot().revision !== previousRevision)
-      remoteGeneration++;
+      recordRemoteRevision();
     emit();
   };
 
@@ -423,7 +445,7 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
       clearDebounce();
       const resolved = coordinator.acceptRemote();
       if (resolved) {
-        remoteGeneration++;
+        recordRemoteRevision();
         emit();
       }
       return resolved;
@@ -431,7 +453,7 @@ const createEditorSession = (initial: BrowserAuthoringDocument) => {
     reapplyLocal: () => {
       const resolved = coordinator.reapplyLocal();
       if (resolved) {
-        remoteGeneration++;
+        recordRemoteRevision();
         emit();
       }
       return resolved;
@@ -476,6 +498,22 @@ const trimSessions = () => {
 let unloadListenerInstalled = false;
 const installUnloadListener = () => {
   if (unloadListenerInstalled) return;
+  // Mobile browsers may freeze a hidden page before its debounce expires.
+  // Flush through the coordinator so pending keys and conflicts are respected.
+  const flushPrompts = () => {
+    for (const session of activeSessions.values()) {
+      if (session.kind !== 'prompt') continue;
+      const state = session.getSnapshot();
+      if (state.dirty && !state.inFlight && !state.conflict && !state.error)
+        void session.flush();
+    }
+  };
+  window.addEventListener('pagehide', flushPrompts);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flushPrompts();
+    });
+  }
   window.addEventListener('beforeunload', (event) => {
     if (
       [...sessions.values()].some((session) => {

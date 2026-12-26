@@ -3,6 +3,7 @@ import { PlusIcon } from 'lucide-react';
 import { Suspense } from 'react';
 import { Await, NavLink } from 'react-router';
 import { CreateSnippetDialog } from '~/components/create-snippet-dialog';
+import { LastUpdatedDate } from '~/components/last-updated-date';
 import { Button } from '~/components/ui/button';
 import {
   Empty,
@@ -142,13 +143,9 @@ export default function Snippets({ loaderData }: Route.ComponentProps) {
                                   Last updated:
                                 </span>
                                 <br />
-                                {new Date(snippet.updated_at).toLocaleString(
-                                  undefined,
-                                  {
-                                    dateStyle: 'medium',
-                                    timeStyle: 'short',
-                                  },
-                                )}
+                                <LastUpdatedDate
+                                  timestamp={snippet.updated_at}
+                                />
                               </div>
                             </div>
                             <h3 className="text-sm font-bold">

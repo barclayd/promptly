@@ -24,7 +24,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
 
   const snippet = await db
     .prepare(
-      'SELECT id, name, folder_id FROM snippet WHERE id = ? AND organization_id = ?',
+      'SELECT id, name, folder_id FROM snippet WHERE id = ? AND organization_id = ? AND deleted_at IS NULL',
     )
     .bind(snippetId, org.organizationId)
     .first<{ id: string; name: string; folder_id: string }>();

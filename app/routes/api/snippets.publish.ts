@@ -56,3 +56,21 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
     );
   }
 };
+
+export const clientAction = async ({
+  serverAction,
+  request,
+}: Route.ClientActionArgs) => {
+  try {
+    return await serverAction();
+  } catch (error) {
+    if (error instanceof Response || request.signal.aborted) throw error;
+    return data(
+      {
+        error:
+          'Could not confirm publication. Check version history before trying again.',
+      },
+      { status: 503 },
+    );
+  }
+};

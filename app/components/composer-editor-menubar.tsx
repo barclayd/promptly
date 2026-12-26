@@ -27,6 +27,7 @@ import {
 } from '~/components/ui/menubar';
 import { useAuthoringDialog } from '~/hooks/use-authoring-dialog';
 import { useComposerUndoRedo } from '~/hooks/use-composer-undo-redo';
+import { copyText } from '~/lib/clipboard';
 
 type ComposerEditorMenubarProps = {
   composer: { id: string; name: string; description: string };
@@ -48,11 +49,11 @@ export const ComposerEditorMenubar = ({
 
   const handleCopyLink = async () => {
     const url = `${window.location.origin}${location.pathname}`;
-    await navigator.clipboard.writeText(url);
+    await copyText(url);
   };
 
   const handleCopyComposerId = async () => {
-    await navigator.clipboard.writeText(composer.id);
+    if (!(await copyText(composer.id))) return;
     toast.success('Composer ID copied to clipboard', {
       position: 'bottom-center',
     });

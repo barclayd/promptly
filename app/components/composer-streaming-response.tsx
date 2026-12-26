@@ -9,6 +9,7 @@ import {
   ItemDescription,
   ItemMedia,
 } from '~/components/ui/item';
+import { copyText } from '~/lib/clipboard';
 import { cn } from '~/lib/utils';
 
 type DocumentSegment = {
@@ -48,8 +49,9 @@ export const ComposerStreamingResponse = ({
 
   const handleCopy = async () => {
     if (!assembledText) return;
-    await navigator.clipboard.writeText(assembledText);
-    setCopied(true);
+    const success = await copyText(assembledText);
+    setCopied(success);
+    if (!success) return;
     setTimeout(() => setCopied(false), 5000);
   };
 

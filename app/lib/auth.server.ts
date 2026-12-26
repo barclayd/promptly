@@ -7,12 +7,45 @@ import type { RouterContextProvider } from 'react-router';
 import { cloudflareContext } from '~/context';
 import { trialStripe } from '~/plugins/trial-stripe';
 import { hashPassword, verifyPassword } from './password.server';
+import { isValidRedirectPath } from './redirect';
 
 type Database = Record<string, string>;
 
 // Module-level cache: betterAuth instances are stateless config objects,
 // safe to reuse across requests per Cloudflare's guidance.
 let cachedSecret: string | null = null;
+
+// OAuth also trusts the provider's origin. A recovery link must always
+// return to this app's password form, even for direct API requests.
+export const getRecoveryLink = (url: string) => {
+  const link = new URL(url);
+  const requested = URL.parse(link.searchParams.get('callbackURL') ?? '', link);
+  const callback = new URL('/login?mode=reset', link);
+  const target = requested?.searchParams.get('redirectTo');
+  if (
+    requested?.origin === link.origin &&
+    target &&
+    isValidRedirectPath(target)
+  )
+    callback.searchParams.set('redirectTo', target);
+  link.searchParams.set('callbackURL', callback.href);
+  return link.href;
+};
+
+const sendRecoveryEmail = async (key: string, email: string, url: string) => {
+  try {
+    const { Resend } = await import('~/emails/delivery.server');
+    const { error } = await new Resend(key).emails.send({
+      from: 'Promptly <hello@info.promptlycms.com>',
+      to: email,
+      subject: 'Reset your Promptly password',
+      text: `Use this link to reset your Promptly password within one hour.\n\n${getRecoveryLink(url)}\n\nIf you did not request a reset, you can ignore this email.`,
+    });
+    if (error) console.error('Password reset email delivery failed');
+  } catch {
+    console.error('Password reset email delivery failed');
+  }
+};
 
 const createAuth = (ctx: Readonly<RouterContextProvider>) => {
   const baseURL = ctx.get(cloudflareContext).env.BETTER_AUTH_URL;
@@ -59,6 +92,15 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
     },
     emailAndPassword: {
       enabled: true,
+      revokeSessionsOnPasswordReset: true,
+      // The auth instance outlives individual requests. Use the active
+      // request's lifetime and leave mail delivery off the response path.
+      sendResetPassword: resendApiKey
+        ? async ({ user, url }) => {
+            const { waitUntil } = await import('cloudflare:workers');
+            waitUntil(sendRecoveryEmail(resendApiKey, user.email, url));
+          }
+        : undefined,
       password: {
         hash: hashPassword,
         verify: verifyPassword,

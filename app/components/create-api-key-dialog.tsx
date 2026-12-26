@@ -20,6 +20,7 @@ import {
 } from '~/components/ui/dialog';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { copyText } from '~/lib/clipboard';
 import {
   availableScopes,
   scopeDescriptions,
@@ -76,8 +77,9 @@ export const CreateApiKeyDialog = ({
 
   const handleCopy = useCallback(async () => {
     if (createdKey) {
-      await navigator.clipboard.writeText(createdKey);
-      setCopied(true);
+      const success = await copyText(createdKey);
+      setCopied(success);
+      if (!success) return;
       setTimeout(() => setCopied(false), 2000);
     }
   }, [createdKey]);
@@ -124,7 +126,7 @@ export const CreateApiKeyDialog = ({
             <div className="space-y-2.5">
               <Label className="text-sm font-medium">Your API Key</Label>
               <div className="flex gap-2">
-                <code className="flex-1 break-all rounded-lg border bg-muted px-4 py-3 font-mono text-sm">
+                <code className="flex-1 select-all break-all rounded-lg border bg-muted px-4 py-3 font-mono text-sm">
                   {createdKey}
                 </code>
                 <Button

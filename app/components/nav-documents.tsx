@@ -27,6 +27,7 @@ import {
   useSidebar,
 } from '~/components/ui/sidebar';
 import { useRecentsContext } from '~/context/recents-context';
+import { copyText } from '~/lib/clipboard';
 
 export interface NavDocumentItem {
   promptId: string;
@@ -48,7 +49,7 @@ export const NavDocuments = ({ items }: { items: NavDocumentItem[] }) => {
 
   const handleShare = async (url: string) => {
     const fullUrl = `${window.location.origin}${url}`;
-    await navigator.clipboard.writeText(fullUrl);
+    if (!(await copyText(fullUrl))) return;
     toast.success('Link copied to clipboard', { position: 'bottom-center' });
   };
 

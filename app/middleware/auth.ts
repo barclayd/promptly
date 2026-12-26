@@ -2,6 +2,7 @@ import { type MiddlewareFunction, redirect } from 'react-router';
 import { authContext, sessionContext, userContext } from '~/context';
 import { getAuth } from '~/lib/auth.server';
 import { isMarketingPath } from '~/lib/marketing';
+import { getRedirectTarget } from '~/lib/redirect';
 
 const publicRoutes = [
   '/login',
@@ -39,7 +40,14 @@ export const authMiddleware: MiddlewareFunction<Response> = async ({
   }
 
   if (!session?.user) {
-    const redirectTo = url.pathname + url.search;
+    // A fetcher may be the first to notice an expired session. Return to
+    // its page, never the mutation URL, and never replay a POST.
+    const referer = request.headers.get('Referer');
+    const page =
+      url.pathname.startsWith('/api/') && referer ? URL.parse(referer) : url;
+    const redirectTo = getRedirectTarget(
+      page?.origin === url.origin ? page.pathname + page.search : null,
+    );
     throw redirect(`/login?redirectTo=${encodeURIComponent(redirectTo)}`);
   }
 

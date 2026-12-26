@@ -8,6 +8,7 @@ import {
 import { dashboardContext, getDashboardData } from '~/lib/dashboard.server';
 import { isMarketingPath } from '~/lib/marketing';
 import { getActiveOrganization } from '~/lib/org.server';
+import { getRedirectTarget } from '~/lib/redirect';
 
 const publicRoutes = [
   '/login',
@@ -72,6 +73,13 @@ export const orgMiddleware: MiddlewareFunction<Response> = async ({
     });
   }
 
-  if (!org) throw redirect('/onboarding/setup-workspace');
+  if (!org) {
+    const target = getRedirectTarget(url.pathname + url.search);
+    const search =
+      target === '/dashboard'
+        ? ''
+        : `?redirectTo=${encodeURIComponent(target)}`;
+    throw redirect(`/onboarding/setup-workspace${search}`);
+  }
   context.set(orgContext, org);
 };

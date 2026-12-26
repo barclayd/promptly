@@ -1,0 +1,2 @@
+# Patch context starts with a space before the original indentation.
+patches/*.patch whitespace=-space-before-tab

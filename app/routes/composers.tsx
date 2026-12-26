@@ -3,6 +3,7 @@ import { PlusIcon } from 'lucide-react';
 import { Suspense } from 'react';
 import { Await, NavLink } from 'react-router';
 import { CreateComposerDialog } from '~/components/create-composer-dialog';
+import { LastUpdatedDate } from '~/components/last-updated-date';
 import { Button } from '~/components/ui/button';
 import {
   Empty,
@@ -145,13 +146,9 @@ export default function Composers({ loaderData }: Route.ComponentProps) {
                                   Last updated:
                                 </span>
                                 <br />
-                                {new Date(composer.updated_at).toLocaleString(
-                                  undefined,
-                                  {
-                                    dateStyle: 'medium',
-                                    timeStyle: 'short',
-                                  },
-                                )}
+                                <LastUpdatedDate
+                                  timestamp={composer.updated_at}
+                                />
                               </div>
                             </div>
                             <h3 className="text-sm font-bold">
