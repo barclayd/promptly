@@ -6,41 +6,29 @@ import { TeamEmptyState } from '~/components/team-empty-state';
 import { TeamMembersTable } from '~/components/team-members-table';
 import { Button } from '~/components/ui/button';
 import { UpgradeGateModal } from '~/components/upgrade-gate-modal';
-import { authContext, orgContext, userContext } from '~/context';
+import { cloudflareContext, orgContext, userContext } from '~/context';
 import { useCanManageBilling } from '~/hooks/use-can-manage-billing';
 import { useSubscription } from '~/hooks/use-subscription';
 import type { Route } from './+types/team';
 
-type Member = {
+type MemberRow = {
   id: string;
   userId: string;
-  organizationId: string;
   role: 'member' | 'admin' | 'owner';
-  createdAt: Date;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    image: string | null;
-  };
+  createdAt: number | string;
+  name: string;
+  email: string;
+  image: string | null;
 };
 
-type Invitation = {
+type InvitationRow = {
   id: string;
   email: string;
   role: string | null;
   status: string;
-  expiresAt: Date;
-  createdAt: Date;
+  expiresAt: number | string;
+  createdAt: number | string;
   inviterId: string;
-};
-
-type FullOrganization = {
-  id: string;
-  name: string;
-  slug: string;
-  members: Member[];
-  invitations?: Invitation[];
 };
 
 // biome-ignore lint/correctness/noEmptyPattern: react router default
@@ -52,97 +40,73 @@ export const meta = ({}: Route.MetaArgs) => [
   },
 ];
 
-export const loader = async ({ request, context }: Route.LoaderArgs) => {
+export const loader = async ({ context }: Route.LoaderArgs) => {
   const org = context.get(orgContext);
   const currentUser = context.get(userContext);
-
-  if (!org) {
+  if (!org || !currentUser) {
     throw new Response('Unauthorized', { status: 403 });
   }
 
-  const auth = context.get(authContext);
+  const db = context.get(cloudflareContext).env.promptly;
+  // Check membership in the same snapshot as the roster and invitations.
+  // Joining users avoids binding one parameter per member on large teams.
+  const hasAccess = `EXISTS (
+    SELECT 1 FROM member WHERE organization_id = ?1 AND user_id = ?2
+  )`;
+  const [roster, invitations] = await db.batch([
+    db
+      .prepare(
+        `SELECT m.id, m.user_id AS userId, m.role, m.created_at AS createdAt,
+                u.name, u.email, u.image
+         FROM member m JOIN user u ON u.id = m.user_id
+         WHERE m.organization_id = ?1 AND ${hasAccess}`,
+      )
+      .bind(org.organizationId, currentUser.id),
+    db
+      .prepare(
+        `SELECT id, email, role, status, expires_at AS expiresAt,
+                created_at AS createdAt, inviter_id AS inviterId
+         FROM invitation WHERE organization_id = ?1 AND status = 'pending' AND ${hasAccess}`,
+      )
+      .bind(org.organizationId, currentUser.id),
+  ]);
 
-  const orgResponse = await auth.api.getFullOrganization({
-    query: {
-      organizationId: org.organizationId,
+  if (!roster.results.length) {
+    throw new Response('Unauthorized', { status: 403 });
+  }
+
+  const members = (roster.results as MemberRow[]).map((row) => ({
+    id: row.id,
+    userId: row.userId,
+    organizationId: org.organizationId,
+    role: row.role,
+    createdAt: new Date(row.createdAt),
+    user: {
+      id: row.userId,
+      name: row.name,
+      email: row.email,
+      image: row.image,
     },
-    headers: request.headers,
-    asResponse: true,
-  });
-
-  let allMembers: Member[] = [];
-
-  if (orgResponse.ok) {
-    const fullOrg = (await orgResponse.json()) as FullOrganization | null;
-    if (fullOrg?.members) {
-      allMembers = fullOrg.members;
-    }
-  }
-
-  // If getFullOrganization didn't return members, try listMembers API
-  if (allMembers.length === 0) {
-    const membersResponse = await auth.api.listMembers({
-      query: {
-        organizationId: org.organizationId,
-      },
-      headers: request.headers,
-      asResponse: true,
-    });
-
-    if (membersResponse.ok) {
-      const membersData = (await membersResponse.json()) as
-        | { data: Member[] }
-        | Member[];
-      // Handle both response formats
-      allMembers = Array.isArray(membersData)
-        ? membersData
-        : (membersData.data ?? []);
-    }
-  }
-
-  // Get pending invitations
-  const invitationsResponse = await auth.api.listInvitations({
-    query: {
-      organizationId: org.organizationId,
-    },
-    headers: request.headers,
-    asResponse: true,
-  });
-
-  let pendingInvitations: Invitation[] = [];
-  if (invitationsResponse.ok) {
-    const invitations = (await invitationsResponse.json()) as Invitation[];
-    pendingInvitations = Array.isArray(invitations)
-      ? invitations.filter((inv) => inv.status === 'pending')
-      : [];
-  }
-
-  // Filter out current user to get "other members"
-  const otherMembers = allMembers.filter(
-    (member) => member.userId !== currentUser?.id,
-  );
-
-  // Find current user's member record
-  const currentUserMember = allMembers.find(
-    (member) => member.userId === currentUser?.id,
+  }));
+  const pendingInvitations = (invitations.results as InvitationRow[]).map(
+    (row) => ({
+      ...row,
+      createdAt: new Date(row.createdAt),
+      expiresAt: new Date(row.expiresAt),
+    }),
   );
 
   return {
-    members: allMembers,
-    otherMembers,
-    currentUserMember,
-    currentUserId: currentUser?.id,
-    currentUserName: currentUser?.name,
-    currentUserImage: currentUser?.image,
-    organizationId: org.organizationId,
-    organizationName: org.organizationName,
+    members,
+    currentUserId: currentUser.id,
+    currentUserName: currentUser.name,
+    currentUserImage: currentUser.image,
     pendingInvitations,
   };
 };
 
 const Team = ({ loaderData }: Route.ComponentProps) => {
   const {
-    otherMembers,
     members,
     currentUserImage,
     currentUserName,
@@ -154,7 +118,9 @@ const Team = ({ loaderData }: Route.ComponentProps) => {
   const { canManageBilling } = useCanManageBilling();
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
-  const hasOtherMembers = otherMembers.length > 0;
+  const hasOtherMembers = members.some(
+    (member) => member.userId !== currentUserId,
+  );
   const hasPendingInvitations = pendingInvitations.length > 0;
 
   // Show empty state only if no other members AND no pending invitations
