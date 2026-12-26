@@ -284,9 +284,12 @@ export const CompareScreen = ({
   }
 
   return (
-    <div ref={screenRef} className="cv-screen flex min-h-0 flex-1 flex-col">
+    <div
+      ref={screenRef}
+      className="cv-screen flex min-h-0 flex-1 flex-col overflow-y-auto"
+    >
       {/* Toolbar */}
-      <div className="flex items-start gap-4 border-b px-5 pb-3.5 pt-4">
+      <div className="flex shrink-0 items-start gap-4 border-b px-5 pb-3.5 pt-4 max-sm:flex-col max-sm:gap-2 max-sm:px-4">
         <div className="flex min-w-0 items-start gap-2.5">
           <Button
             asChild
@@ -305,9 +308,9 @@ export const CompareScreen = ({
                 Compare versions
               </h1>
             </div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               <IconFileCode className="size-3" />
-              <span className="font-mono text-[11.5px] font-semibold text-foreground">
+              <span className="font-mono text-[11.5px] font-semibold text-foreground wrap-anywhere">
                 {promptName}
               </span>
               <span>
@@ -320,7 +323,7 @@ export const CompareScreen = ({
             </div>
           </div>
         </div>
-        <div className="ml-auto flex flex-none items-center">
+        <div className="flex flex-none items-center max-sm:pl-10 sm:ml-auto">
           <Tabs
             value={viewMode}
             onValueChange={(v) => setViewMode(v as ViewMode)}
@@ -352,11 +355,11 @@ export const CompareScreen = ({
       />
 
       {/* Version selector */}
-      <div className="flex items-center gap-3 border-b px-5 py-2.5">
+      <div className="flex shrink-0 items-center gap-3 border-b px-5 py-2.5 max-sm:px-4">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Versions
         </span>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 gap-2 overflow-x-auto py-0.5 lg:flex-wrap">
           {versions.map((v) => {
             const on = included.includes(v.key);
             const isBase = v.key === baselineKey;
@@ -365,8 +368,9 @@ export const CompareScreen = ({
                 key={v.key}
                 type="button"
                 data-testid={`compare-chip-${v.key}`}
+                aria-pressed={on}
                 className={cn(
-                  'inline-flex h-[30px] items-center gap-1.5 rounded-full border bg-background py-0 pl-2 pr-3 font-mono text-[13px] font-medium text-muted-foreground transition-colors',
+                  'inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border bg-background py-0 pl-2 pr-3 font-mono text-[13px] font-medium text-muted-foreground transition-colors',
                   isBase
                     ? 'cursor-default'
                     : 'hover:border-muted-foreground/50',
@@ -397,17 +401,17 @@ export const CompareScreen = ({
             );
           })}
         </div>
-        <span className="ml-auto hidden whitespace-nowrap text-xs text-muted-foreground sm:block">
+        <span className="ml-auto hidden whitespace-nowrap text-xs text-muted-foreground lg:block">
           {cards.length} of {versions.length} shown · drag cards to rearrange
         </span>
       </div>
 
-      {/* Carousel */}
-      <div className="min-h-0 flex-1 overflow-hidden bg-sidebar">
+      {/* Keep the cards usable when the controls fill a short viewport. */}
+      <div className="min-h-[30rem] flex-1 overflow-hidden bg-sidebar">
         <ul
           ref={carouselRef}
           aria-label="Version comparison cards"
-          className="flex h-full list-none items-stretch gap-4 overflow-x-auto overflow-y-hidden px-5 py-4"
+          className="flex h-full list-none items-stretch gap-4 overflow-x-auto overflow-y-hidden px-5 py-4 max-sm:px-4"
         >
           {cards.map((v) => (
             <VersionCard
