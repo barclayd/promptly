@@ -44,7 +44,7 @@ export const SelectScrollable = ({
 
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger>
+      <SelectTrigger className="max-w-full min-h-9 data-[size=default]:h-auto whitespace-normal text-left">
         <SelectValue placeholder="Select a model">
           {isCurrentUnavailable && currentModelName
             ? `${currentModelName} (unavailable)`
