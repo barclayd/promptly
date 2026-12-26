@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { Page, WebSocketRoute } from '@playwright/test';
 import { expect, test } from '../fixtures/base';
 import { ROUTES } from '../helpers/test-data';
 
@@ -198,6 +198,80 @@ test('mobile dashboard controls expose the sidebar and search by name', async ({
   await header.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
 });
+
+for (const timing of ['before', 'after']) {
+  test(`a delayed snippet snapshot ${timing} autosave preserves the first edit`, async ({
+    authenticatedPage: page,
+  }) => {
+    const created = await page.request.post('/api/snippets/create', {
+      form: { name: `E2E snapshot ${randomUUID()}` },
+      maxRedirects: 0,
+    });
+    const path = created.headers().location;
+    const id = path.match(/^\/snippets\/([\w-]+)$/)?.[1];
+    if (!id) throw new Error('Snippet was not created');
+    try {
+      const ready = Promise.withResolvers<WebSocketRoute>();
+      await page.routeWebSocket(`**/api/presence/${id}`, (socket) => {
+        socket.onMessage((frame) => {
+          if (JSON.parse(frame.toString()).type === 'init')
+            ready.resolve(socket);
+        });
+      });
+      // Playwright installs the socket route on the next document load.
+      await page.goto(ROUTES.snippets);
+      await page.locator(`a[href="${path}"]`).first().click();
+      const input = page.locator('#textarea-system-prompt-snippet');
+      const saved = page.waitForRequest(
+        (request) =>
+          request.method() === 'POST' && request.url().includes(path),
+      );
+      await input.fill('Fresh local edit');
+      const socket = await ready.promise;
+      const confirmed = page.getByText(/^Saved/).first();
+      if (timing === 'after') await expect(confirmed).toBeVisible();
+      socket.send(
+        JSON.stringify({
+          type: 'content_state',
+          systemMessage: 'Stale initial text',
+          userMessage: '',
+          version: 3,
+        }),
+      );
+      // The cursor is delivered in order, so its label proves that the
+      // snapshot was processed before checking the editor.
+      socket.send(
+        JSON.stringify({
+          type: 'cursor_sync',
+          userId: 'other',
+          userName: 'Morgan Lee',
+          field: 'systemMessage',
+          position: 0,
+          textareaWidth: 400,
+          isActive: true,
+        }),
+      );
+      await expect(page.getByText('Morgan Lee')).toBeAttached();
+      expect((await saved).postDataJSON().content).toBe('Fresh local edit');
+      await expect(confirmed).toBeVisible();
+      await expect(input).toHaveValue('Fresh local edit');
+      socket.send(
+        JSON.stringify({
+          type: 'content_sync',
+          userId: 'other',
+          field: 'systemMessage',
+          value: 'Live collaborator edit',
+          version: 4,
+        }),
+      );
+      await expect(input).toHaveValue('Live collaborator edit');
+    } finally {
+      await page.request.post('/api/snippets/delete', {
+        form: { snippetId: id },
+      });
+    }
+  });
+}
 
 test('snippet publishing waits for a confirmed save, including edits during a slow save', async ({
   authenticatedPage: page,

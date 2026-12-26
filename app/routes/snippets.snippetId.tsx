@@ -328,8 +328,13 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
 
   useSnippetUndoRedo();
 
-  const { sendContentUpdate, subscribeToEvents, sendCursorUpdate, cursors } =
-    usePresence(isReadOnly ? undefined : loaderData.snippet.id);
+  const {
+    sendContentUpdate,
+    subscribeToEvents,
+    sendCursorUpdate,
+    cursors,
+    isConnected,
+  } = usePresence(isReadOnly ? undefined : loaderData.snippet.id);
 
   const [remoteCursors, setRemoteCursors] = useState<CursorPosition[]>([]);
   const systemTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -338,7 +343,9 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
     (state) => state.setContentFromRemote,
   );
 
-  const localVersionRef = useRef(0);
+  // The room snapshot can arrive after both the first keystroke and its
+  // autosave. Track the handshake independently of the save lifecycle.
+  const snapshotRef = useRef<'waiting' | 'edited' | 'received'>('waiting');
 
   const lastCursorRef = useRef<{
     field: 'systemMessage' | 'userMessage';
@@ -351,20 +358,19 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
     if (!subscribeToEvents || isReadOnly) return;
 
     const callbacks: PresenceEventCallbacks = {
-      onContentSync: (field, value, version) => {
-        localVersionRef.current = version;
-        if (field === 'systemMessage') {
-          setContentFromRemote(value);
-        }
+      onConnected: () => {
+        if (snapshotRef.current === 'received') snapshotRef.current = 'waiting';
+      },
+      onContentSync: (field, value) => {
+        if (field === 'systemMessage') setContentFromRemote(value);
       },
       onContentState: (state) => {
-        if (state.version > 0) {
-          localVersionRef.current = state.version;
-
-          const currentContent = useSnippetEditorStore.getState().content;
-          if (state.systemMessage !== currentContent) {
-            setContentFromRemote(state.systemMessage);
-          }
+        const keepLocal = snapshotRef.current === 'edited';
+        snapshotRef.current = 'received';
+        if (keepLocal || state.version <= 0) return;
+        const currentContent = useSnippetEditorStore.getState().content;
+        if (state.systemMessage !== currentContent) {
+          setContentFromRemote(state.systemMessage);
         }
       },
       onCursorSync: (cursor) => {
@@ -410,6 +416,9 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
       )
         return;
       lastInitializedRef.current = editorKey;
+      if (store._snippetId !== loaderData.snippet.id || isReadOnly) {
+        snapshotRef.current = 'waiting';
+      }
       // The first edit after publishing changes the version to a draft.
       // Its loader may arrive while the author is already typing the next edit.
       const keepNewerEdit =
@@ -442,12 +451,15 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
 
   const handleContentChange = useCallback(
     (value: string) => {
+      if (!isConnected || snapshotRef.current !== 'received') {
+        snapshotRef.current = 'edited';
+      }
       setContent(value);
       sendContentUpdate?.('systemMessage', value);
       setPending('typing');
       debouncedSave();
     },
-    [setContent, sendContentUpdate, debouncedSave],
+    [isConnected, setContent, sendContentUpdate, debouncedSave],
   );
 
   const debouncedCursorUpdate = useDebouncedCallback((position: number) => {

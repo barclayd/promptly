@@ -81,6 +81,7 @@ const getExchangeRatesSnapshot = () => {
 };
 
 const getServerSnapshot = () => null;
+const subscribeToLocale = () => () => {};
 
 // Get currency icon based on user's locale
 const getCurrencyIcon = (): LucideIcon => {
@@ -162,8 +163,12 @@ export const CostCalculatorPopover = ({
   );
   const [isLoadingRates, setIsLoadingRates] = useState(false);
 
-  // Get locale-based currency icon
-  const CurrencyIcon = useMemo(() => getCurrencyIcon(), []);
+  // Match the server icon through hydration, then use the browser locale.
+  const CurrencyIcon = useSyncExternalStore(
+    subscribeToLocale,
+    getCurrencyIcon,
+    () => CircleDollarSign,
+  );
 
   // Subscribe to exchange rates in localStorage
   const cachedRates = useSyncExternalStore(
