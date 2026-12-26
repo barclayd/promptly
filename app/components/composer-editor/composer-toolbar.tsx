@@ -79,37 +79,25 @@ const TOOLBAR_ITEMS = [
     overflowPriority: Number.POSITIVE_INFINITY,
     estimatedWidth: DROPDOWN_TRIGGER_WIDTH,
   },
-  // --- Overflowable (ordered by priority, highest = stays longest) ---
-  {
-    id: 'add-prompt',
-    groupId: 'insert',
-    overflowPriority: 6,
-    estimatedWidth: ADD_PROMPT_FULL_WIDTH,
-  },
-  {
-    id: 'add-variable',
-    groupId: 'insert',
-    overflowPriority: 6,
-    estimatedWidth: ADD_VARIABLE_FULL_WIDTH,
-  },
   {
     id: 'link',
     groupId: 'link',
-    overflowPriority: 5,
+    overflowPriority: Number.POSITIVE_INFINITY,
     estimatedWidth: ICON_BUTTON_WIDTH,
   },
   {
     id: 'text-color',
     groupId: 'colors',
-    overflowPriority: 4,
+    overflowPriority: Number.POSITIVE_INFINITY,
     estimatedWidth: ICON_BUTTON_WIDTH,
   },
   {
     id: 'highlight',
     groupId: 'colors',
-    overflowPriority: 4,
+    overflowPriority: Number.POSITIVE_INFINITY,
     estimatedWidth: ICON_BUTTON_WIDTH,
   },
+  // --- Overflowable commands ---
   {
     id: 'alignment-dropdown',
     groupId: 'alignment',
@@ -128,39 +116,23 @@ const TOOLBAR_ITEMS = [
     overflowPriority: 1,
     estimatedWidth: ICON_BUTTON_WIDTH,
   },
+  // --- Combined into one picker when space is limited ---
+  {
+    id: 'add-prompt',
+    groupId: 'insert',
+    overflowPriority: 6,
+    estimatedWidth: ADD_PROMPT_FULL_WIDTH,
+  },
+  {
+    id: 'add-variable',
+    groupId: 'insert',
+    overflowPriority: 6,
+    estimatedWidth: ADD_VARIABLE_FULL_WIDTH,
+  },
 ];
 
 // Overflow definitions for items that can appear in the overflow dropdown
 const OVERFLOW_DEFS: OverflowItemDef[] = [
-  {
-    id: 'link',
-    groupId: 'link',
-    groupLabel: 'Insert',
-    label: 'Link',
-    Icon: IconLink,
-    isActive: (e) => e.isActive('link'),
-    action: () => {
-      // Link in overflow is handled via setLinkOpen — see below
-    },
-  },
-  {
-    id: 'text-color',
-    groupId: 'colors',
-    groupLabel: 'Colors',
-    label: 'Text Color',
-    Icon: IconLetterCase,
-    isActive: (e) => e.isActive('textStyle'),
-    action: () => {},
-  },
-  {
-    id: 'highlight',
-    groupId: 'colors',
-    groupLabel: 'Colors',
-    label: 'Highlight',
-    Icon: IconHighlight,
-    isActive: (e) => e.isActive('highlight'),
-    action: () => {},
-  },
   // Alignment items — shown in overflow when alignment-dropdown overflows
   {
     id: 'align-left',
@@ -276,15 +248,8 @@ export const ComposerToolbar = ({
 }: ComposerToolbarProps) => {
   const [linkOpen, setLinkOpen] = useState(false);
 
-  const {
-    ref,
-    visibleIds,
-    overflowIds,
-    hasOverflow,
-    addPromptCollapsed,
-    addVariableCollapsed,
-    insertMerged,
-  } = useToolbarOverflow(TOOLBAR_ITEMS);
+  const { ref, overflowIds, compact, insertMerged } =
+    useToolbarOverflow(TOOLBAR_ITEMS);
 
   const handleSetLink = useCallback(
     (url: string) => {
@@ -310,7 +275,7 @@ export const ComposerToolbar = ({
     setLinkOpen(false);
   }, [editor]);
 
-  // Build overflow items with link action wired up
+  // Expand overflowed dropdowns into their individual commands.
   const overflowItems = useMemo(() => {
     // Collect overflow group IDs from overflowed dropdowns
     const expandedGroups = new Set<string>();
@@ -319,16 +284,9 @@ export const ComposerToolbar = ({
       if (group) expandedGroups.add(group);
     }
 
-    const items = OVERFLOW_DEFS.filter(
+    return OVERFLOW_DEFS.filter(
       (d) => overflowIds.has(d.id) || expandedGroups.has(d.groupId),
     );
-    // Wire up link action to open the popover
-    return items.map((item) => {
-      if (item.id === 'link') {
-        return { ...item, action: () => setLinkOpen(true) };
-      }
-      return item;
-    });
   }, [overflowIds]);
 
   if (!editor) return null;
@@ -338,7 +296,7 @@ export const ComposerToolbar = ({
   // Build the visible items to render, based on RENDER_ORDER
   // When insertMerged is true, skip individual add-prompt/add-variable
   const visibleOrderedIds = RENDER_ORDER.filter((id) => {
-    if (!visibleIds.has(id)) return false;
+    if (overflowIds.has(id)) return false;
     if (insertMerged && (id === 'add-prompt' || id === 'add-variable'))
       return false;
     return true;
@@ -441,14 +399,11 @@ export const ComposerToolbar = ({
           <PromptRefPicker
             editor={editor}
             prompts={prompts}
-            collapsed={addPromptCollapsed}
             onPromptAdded={onPromptAdded}
           />
         );
       case 'add-variable':
-        return (
-          <VariableRefPicker editor={editor} collapsed={addVariableCollapsed} />
-        );
+        return <VariableRefPicker editor={editor} />;
       case 'insert-merged':
         return (
           <ToolbarInsertPicker
@@ -472,7 +427,11 @@ export const ComposerToolbar = ({
       ref={ref}
       role="toolbar"
       aria-label="Composer formatting"
-      className="flex flex-1 min-w-0 items-center gap-0.5 overflow-hidden"
+      className={cn(
+        'flex flex-1 min-w-0 items-center gap-0.5 overflow-x-auto',
+        compact &&
+          '[&>button]:size-7! [&>button]:px-0! [&>button>svg+svg]:hidden',
+      )}
     >
       {finalOrderedIds.map((id, i) => {
         const prevId = finalOrderedIds[i - 1];
@@ -480,32 +439,16 @@ export const ComposerToolbar = ({
           i > 0 && prevId && getGroupId(prevId) !== getGroupId(id);
         return (
           <Fragment key={id}>
-            {needsSep && <ToolbarSeparator />}
+            {needsSep && !compact && <ToolbarSeparator />}
             {renderItem(id)}
           </Fragment>
         );
       })}
-      {hasOverflow && (
+      {overflowItems.length > 0 && (
         <>
-          <ToolbarSeparator />
+          {!compact && <ToolbarSeparator />}
           <ToolbarOverflowMenu editor={editor} items={overflowItems} />
         </>
-      )}
-      {/* Hidden link popover anchor for when link is in overflow */}
-      {overflowIds.has('link') && linkOpen && (
-        <Popover open={linkOpen} onOpenChange={setLinkOpen}>
-          <PopoverTrigger asChild>
-            <span className="sr-only" />
-          </PopoverTrigger>
-          <PopoverContent className="w-72 p-3" side="bottom" align="start">
-            <LinkEditPopover
-              url={currentLinkUrl}
-              onSetLink={handleSetLink}
-              onRemoveLink={handleRemoveLink}
-              hasLink={editor.isActive('link')}
-            />
-          </PopoverContent>
-        </Popover>
       )}
     </div>
   );

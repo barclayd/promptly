@@ -229,7 +229,10 @@ export const ComposerEditor = ({
   return (
     <div className="grid w-full gap-4" ref={bindSavedContent}>
       <InputGroup>
-        <InputGroupAddon align="block-start" className="border-b">
+        <InputGroupAddon
+          align="block-start"
+          className="border-b max-[370px]:px-1 max-[370px]:gap-1"
+        >
           {editor && (
             <ComposerToolbar
               editor={editor}
@@ -241,7 +244,7 @@ export const ComposerEditor = ({
             variant="ghost"
             size="icon-xs"
             className={cn(
-              'transition-opacity duration-200',
+              'transition-opacity duration-200 max-[370px]:hidden',
               isDirty
                 ? 'disabled:opacity-100'
                 : 'opacity-40 pointer-events-none',

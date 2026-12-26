@@ -100,7 +100,12 @@ export const ToolbarInsertPicker = ({
           {triggerLabel}
         </TooltipContent>
       </Tooltip>
-      <PopoverContent className="w-64 p-0" side="bottom" align="start">
+      <PopoverContent
+        className="w-64 p-0 [&_[cmdk-root]]:max-h-[calc(var(--radix-popover-content-available-height)-2px)]"
+        collisionPadding={8}
+        side="bottom"
+        align="start"
+      >
         <Command shouldFilter={false}>
           <CommandInput
             placeholder="Search..."
