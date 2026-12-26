@@ -1,14 +1,10 @@
 import { apiKey } from '@better-auth/api-key';
-import { render } from '@react-email/render';
 import { betterAuth } from 'better-auth';
 import { organization } from 'better-auth/plugins';
 import { CamelCasePlugin, Kysely } from 'kysely';
 import { D1Dialect } from 'kysely-d1';
 import type { RouterContextProvider } from 'react-router';
-import { Resend } from 'resend';
 import { cloudflareContext } from '~/context';
-import { InvitationEmail } from '~/emails/invitation';
-import { UpgradeConfirmedEmail } from '~/emails/upgrade-confirmed';
 import { trialStripe } from '~/plugins/trial-stripe';
 import { hashPassword, verifyPassword } from './password.server';
 
@@ -190,6 +186,9 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
             // Send confirmation emails (deduplicated by email)
             if (!resendApiKey) return;
 
+            const { render, Resend, UpgradeConfirmedEmail } = await import(
+              '~/emails/delivery.server'
+            );
             const resend = new Resend(resendApiKey);
             const seenEmails = new Set<string>();
 
@@ -232,10 +231,13 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
             return;
           }
 
-          const resend = new Resend(resendApiKey);
           const inviteLink = `${baseURL}/invite/${data.id}`;
 
           try {
+            const { render, Resend, InvitationEmail } = await import(
+              '~/emails/delivery.server'
+            );
+            const resend = new Resend(resendApiKey);
             const emailHtml = await render(
               InvitationEmail({
                 inviterName: data.inviter.user.name ?? 'A team member',
