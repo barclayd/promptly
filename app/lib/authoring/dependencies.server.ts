@@ -49,9 +49,10 @@ export const loadAuthoringSnippetContents = async (
     }));
   if (!selected.length) return [];
   const encoded = JSON.stringify(selected);
+  // CROSS JOIN keeps SQLite from rescanning the references for every version in the workspace.
   const from = `FROM json_each(?) ref
-    JOIN snippet s ON s.id = json_extract(ref.value,'$.id') AND s.organization_id = ? AND s.deleted_at IS NULL
-    JOIN snippet_version v ON v.snippet_id = s.id AND v.id = json_extract(ref.value,'$.versionId') AND v.published_at IS NOT NULL`;
+    CROSS JOIN snippet s ON s.id = json_extract(ref.value,'$.id') AND s.organization_id = ? AND s.deleted_at IS NULL
+    CROSS JOIN snippet_version v ON v.snippet_id = s.id AND v.id = json_extract(ref.value,'$.versionId') AND v.published_at IS NOT NULL`;
   const session = db.withSession('first-primary');
   const size = await session
     .prepare(
@@ -102,8 +103,9 @@ export const loadComposerPromptDependencies = async (
     COALESCE(SUM(length(CAST(p.name AS BLOB)) + length(CAST(p.description AS BLOB))
       + length(CAST(COALESCE(v.system_message,'') AS BLOB)) + length(CAST(COALESCE(v.user_message,'') AS BLOB))
       + length(CAST(COALESCE(v.config,'{}') AS BLOB)) + length(CAST(COALESCE(v.labels,'') AS BLOB))),0) AS bytes
-    FROM json_each(?) ref JOIN prompt p ON p.id = json_extract(ref.value,'$.id') AND p.organization_id = ? AND p.deleted_at IS NULL
-    JOIN prompt_version v ON v.prompt_id = p.id AND v.id = json_extract(ref.value,'$.versionId') AND v.published_at IS NOT NULL`)
+    FROM json_each(?) ref
+    CROSS JOIN prompt p ON p.id = json_extract(ref.value,'$.id') AND p.organization_id = ? AND p.deleted_at IS NULL
+    CROSS JOIN prompt_version v ON v.prompt_id = p.id AND v.id = json_extract(ref.value,'$.versionId') AND v.published_at IS NOT NULL`)
     .bind(JSON.stringify(selected), organizationId)
     .first<{ count: number; bytes: number }>();
   if (size?.count !== selected.length)

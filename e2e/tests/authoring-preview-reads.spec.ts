@@ -1,9 +1,14 @@
+import {
+  loadAuthoringSnippetContents,
+  loadComposerPromptDependencies,
+} from '../../app/lib/authoring/dependencies.server';
 import { generateComposerMarkup } from '../../app/lib/authoring/markup.server';
 import {
   previewComposer,
   previewPrompt,
   validatePrompt,
 } from '../../app/lib/authoring/previews.server';
+import { resolveAuthoringDependencies } from '../../app/lib/authoring/reads.server';
 import {
   extractPromptIds,
   extractPromptVersionPins,
@@ -164,5 +169,50 @@ test('composer preview resolves the referenced publication while leaving prompt 
     );
     expect(result.executed).toBe(false);
     expect(JSON.stringify(result)).not.toContain('Draft system');
+  });
+});
+
+test('dependency reads preserve repeated pins in order and reject stale publications', async () => {
+  await withAuthoringDatabase(async (db) => {
+    const resolve = (kind: 'prompt' | 'snippet', ids: string[]) =>
+      resolveAuthoringDependencies(
+        db.withSession('first-primary'),
+        'workspace',
+        kind,
+        ids.map((id) => ({ id, pinnedVersionId: `${id}-v1` })),
+      );
+    const snippets = await resolve('snippet', [
+      'snippet',
+      'other-snippet',
+      'snippet',
+    ]);
+    const prompts = await resolve('prompt', ['prompt']);
+    expect(
+      await loadAuthoringSnippetContents(db, 'workspace', snippets),
+    ).toEqual([
+      { snippetId: 'snippet', content: 'Published snippet' },
+      { snippetId: 'other-snippet', content: 'Other content' },
+      { snippetId: 'snippet', content: 'Published snippet' },
+    ]);
+    for (const [load, references] of [
+      [loadAuthoringSnippetContents, snippets],
+      [loadComposerPromptDependencies, prompts],
+    ] as const) {
+      await expect(load(db, 'foreign', references)).rejects.toMatchObject({
+        code: 'reference_unavailable',
+      });
+      const [first] = references;
+      await expect(
+        load(db, 'workspace', [
+          { ...first, resolvedVersionId: `${first.id}-draft` },
+        ]),
+      ).rejects.toMatchObject({ code: 'reference_unavailable' });
+    }
+    await db
+      .prepare("UPDATE snippet SET deleted_at = 1 WHERE id = 'snippet'")
+      .run();
+    await expect(
+      loadAuthoringSnippetContents(db, 'workspace', snippets),
+    ).rejects.toMatchObject({ code: 'reference_unavailable' });
   });
 });
