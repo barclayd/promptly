@@ -4,7 +4,6 @@ import {
   ComposerSidebarRight,
   type ComposerSidebarRightHandle,
 } from '~/components/composer-sidebar-right';
-import { SidebarAutoHide } from '~/components/sidebar-auto-hide';
 import { SidebarLeft } from '~/components/sidebar-left';
 import { SiteHeader } from '~/components/site-header';
 import { TrialBanner } from '~/components/trial-banner';
@@ -83,6 +82,7 @@ export default function ComposerDetailLayout() {
 
   return (
     <SidebarProvider
+      editorLayout
       style={
         {
           '--sidebar-width': 'calc(var(--spacing) * 72)',
@@ -90,7 +90,6 @@ export default function ComposerDetailLayout() {
         } as React.CSSProperties
       }
     >
-      <SidebarAutoHide />
       <SidebarLeft variant="inset" />
       {isMobile ? (
         <div className="flex flex-1 flex-col min-h-svh overflow-x-hidden">

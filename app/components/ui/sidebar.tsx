@@ -35,13 +35,17 @@ type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
   open: boolean;
   setOpen: (open: boolean) => void;
+  editorLayout: boolean;
   openMobile: boolean;
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  offcanvasRef: React.RefObject<HTMLDivElement | null>;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
+const SidebarIconContext = React.createContext(false);
 
 function useSidebar() {
   const context = React.useContext(SidebarContext);
@@ -54,6 +58,7 @@ function useSidebar() {
 
 function SidebarProvider({
   defaultOpen = true,
+  editorLayout = false,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -62,11 +67,18 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<'div'> & {
   defaultOpen?: boolean;
+  editorLayout?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const isMobile = useIsMobile();
+  // Keep navigation off the editor canvas until both panels have room.
+  // The editor itself still switches to a stacked layout below 768px.
+  const isMobile = useIsMobile(editorLayout ? 1000 : undefined);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const offcanvasRef = React.useRef<HTMLDivElement>(null);
   const [openMobile, setOpenMobile] = React.useState(false);
+  // Leaving the drawer layout dismisses it, including on device rotation.
+  if (!isMobile && openMobile) setOpenMobile(false);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -75,6 +87,9 @@ function SidebarProvider({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value;
+      // Ctrl+B can close the sidebar while one of its links has focus.
+      if (!openState && offcanvasRef.current?.contains(document.activeElement))
+        triggerRef.current?.focus({ preventScroll: true });
       if (setOpenProp) {
         setOpenProp(openState);
       } else {
@@ -118,12 +133,15 @@ function SidebarProvider({
       state,
       open,
       setOpen,
+      editorLayout,
       isMobile,
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      triggerRef,
+      offcanvasRef,
     }),
-    [state, open, setOpen, isMobile, openMobile, toggleSidebar],
+    [state, open, setOpen, editorLayout, isMobile, openMobile, toggleSidebar],
   );
 
   return (
@@ -163,7 +181,15 @@ function Sidebar({
   variant?: 'sidebar' | 'floating' | 'inset';
   collapsible?: 'offcanvas' | 'icon' | 'none';
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const {
+    editorLayout,
+    isMobile,
+    state,
+    openMobile,
+    setOpenMobile,
+    triggerRef,
+    offcanvasRef,
+  } = useSidebar();
 
   if (collapsible === 'none') {
     return (
@@ -187,6 +213,11 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
+          onCloseAutoFocus={(event) => {
+            // The header button is outside the Sheet's trigger context.
+            event.preventDefault();
+            triggerRef.current?.focus({ preventScroll: true });
+          }}
           className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
           style={
             {
@@ -209,7 +240,12 @@ function Sidebar({
 
   return (
     <div
-      className="group peer text-sidebar-foreground hidden md:block"
+      className={cn(
+        'group peer text-sidebar-foreground hidden',
+        editorLayout ? 'min-[1000px]:block' : 'md:block',
+      )}
+      ref={collapsible === 'offcanvas' ? offcanvasRef : undefined}
+      inert={collapsible === 'offcanvas' && state === 'collapsed'}
       data-state={state}
       data-collapsible={state === 'collapsed' ? collapsible : ''}
       data-variant={variant}
@@ -248,7 +284,11 @@ function Sidebar({
           data-slot="sidebar-inner"
           className="bg-sidebar group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm"
         >
-          {children}
+          <SidebarIconContext.Provider
+            value={collapsible === 'icon' && state === 'collapsed'}
+          >
+            {children}
+          </SidebarIconContext.Provider>
         </div>
       </div>
     </div>
@@ -260,10 +300,11 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, triggerRef } = useSidebar();
 
   return (
     <Button
+      ref={triggerRef}
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
@@ -511,7 +552,7 @@ function SidebarMenuButton({
   tooltip?: string | React.ComponentProps<typeof TooltipContent>;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const Comp = asChild ? Slot : 'button';
-  const { isMobile, state } = useSidebar();
+  const iconOnly = React.useContext(SidebarIconContext);
 
   const button = (
     <Comp
@@ -524,7 +565,8 @@ function SidebarMenuButton({
     />
   );
 
-  if (!tooltip) {
+  // A hidden Radix tooltip still consumes Escape before the drawer can close.
+  if (!tooltip || !iconOnly) {
     return button;
   }
 
@@ -537,12 +579,7 @@ function SidebarMenuButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== 'collapsed' || isMobile}
-        {...tooltip}
-      />
+      <TooltipContent side="right" align="center" {...tooltip} />
     </Tooltip>
   );
 }

@@ -19,7 +19,8 @@ type SiteHeaderProps = {
 };
 
 export const SiteHeader = ({ promptId }: SiteHeaderProps) => {
-  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
+  const { toggleSidebar, triggerRef, isMobile, open, openMobile } =
+    useSidebar();
   const rootData = useRouteLoaderData<typeof rootLoader>('root');
   const { users, isConnected, subscribeToEvents } = usePresence(promptId);
 
@@ -80,6 +81,7 @@ export const SiteHeader = ({ promptId }: SiteHeaderProps) => {
     <header className="bg-background flex w-full items-center border-b">
       <div className="flex h-(--header-height) w-full items-center gap-2 px-4">
         <Button
+          ref={triggerRef}
           className="h-8 w-8"
           variant="ghost"
           size="icon"
