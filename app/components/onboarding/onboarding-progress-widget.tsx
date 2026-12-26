@@ -10,9 +10,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '~/components/ui/sidebar';
-import { fillPromptEditor } from '~/hooks/use-onboarding-orchestrator';
 import { useOnboardingProgress } from '~/hooks/use-onboarding-progress';
-import { useOnboardingStore } from '~/stores/onboarding-store';
 
 export const OnboardingProgressWidget = ({
   userId,
@@ -24,7 +22,7 @@ export const OnboardingProgressWidget = ({
   const { visible, milestone, total, promptId } = useOnboardingProgress(
     userId ?? null,
   );
-  const { start, setCurrentStep, startNextStep } = useStartOnboarding();
+  const { start } = useStartOnboarding();
   const navigate = useNavigate();
 
   if (!visible || !userId) return null;
@@ -36,17 +34,8 @@ export const OnboardingProgressWidget = ({
 
     if (promptId) {
       // Resume from prompt editor (step 4+)
+      start(name, promptId);
       navigate(`/prompts/${promptId}`);
-      useOnboardingStore.getState().start(name);
-      useOnboardingStore.getState().setCreatedPromptId(promptId);
-
-      setTimeout(() => {
-        startNextStep('onboarding');
-        setTimeout(() => {
-          if (setCurrentStep) setCurrentStep(4);
-          fillPromptEditor(name);
-        }, 500);
-      }, 1000);
     } else {
       // Resume from beginning (step 0)
       navigate('/dashboard');

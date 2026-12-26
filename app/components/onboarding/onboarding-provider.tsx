@@ -1,90 +1,58 @@
 'use client';
 
-import { NextStepProvider, NextStepReact, useNextStep } from 'nextstepjs';
-import { useReactRouterAdapter } from 'nextstepjs/adapters/react-router';
-import { useCallback } from 'react';
-import { useNavigate, useRouteLoaderData } from 'react-router';
-import { OnboardingTourCard } from '~/components/onboarding/onboarding-tour-card';
-import { useOnboardingOrchestrator } from '~/hooks/use-onboarding-orchestrator';
 import {
-  markOnboardingCompleted,
-  markOnboardingSkipped,
-} from '~/hooks/use-onboarding-tour';
-import { onboardingTour } from '~/lib/onboarding-steps';
-import type { loader as rootLoader } from '~/root';
+  type ComponentType,
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
+import { toast } from 'sonner';
 import { useOnboardingStore } from '~/stores/onboarding-store';
 
-const tours = [onboardingTour];
-
-const OnboardingInner = ({ children }: { children: React.ReactNode }) => {
-  const { setCurrentStep } = useNextStep();
-  const navigate = useNavigate();
-  const rootData = useRouteLoaderData<typeof rootLoader>('root');
-  const userId = rootData?.user?.id ?? null;
-  const { onStepChange, onComplete, onSkip } = useOnboardingOrchestrator(
-    setCurrentStep,
-    userId,
-  );
-
-  const handleComplete = useCallback(
-    (tourName: string | null) => {
-      onComplete(tourName);
-      if (userId) markOnboardingCompleted(userId);
-      navigate('/settings');
-    },
-    [onComplete, navigate, userId],
-  );
-
-  const handleSkip = useCallback(
-    (step: number, tourName: string | null) => {
-      onSkip(step, tourName);
-      if (userId) markOnboardingSkipped(userId);
-    },
-    [onSkip, userId],
-  );
-
-  return (
-    <NextStepReact
-      steps={tours}
-      navigationAdapter={useReactRouterAdapter}
-      cardComponent={OnboardingTourCard}
-      onStepChange={onStepChange}
-      onComplete={handleComplete}
-      onSkip={handleSkip}
-      shadowRgb="0, 0, 0"
-      shadowOpacity="0.5"
-      displayArrow={true}
-      clickThroughOverlay={false}
-      disableConsoleLogs={true}
-      scrollToTop={false}
-    >
-      {children}
-    </NextStepReact>
-  );
-};
+type Start = (userName: string | null, promptId?: string) => void;
+const StartContext = createContext<Start>(() => {});
+export const useStartOnboarding = () => ({ start: useContext(StartContext) });
 
 export const OnboardingProvider = ({
   children,
 }: {
   children: React.ReactNode;
-}) => (
-  <NextStepProvider>
-    <OnboardingInner>{children}</OnboardingInner>
-  </NextStepProvider>
-);
-
-// Hook to start the tour from the app layout
-export const useStartOnboarding = () => {
-  const { startNextStep, setCurrentStep, isNextStepVisible } = useNextStep();
+}) => {
+  const mounted = useRef(false);
+  const attach = useCallback(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      useOnboardingStore.getState().reset();
+    };
+  }, []);
+  const [Overlay, setOverlay] = useState<ComponentType | null>(null);
   const isActive = useOnboardingStore((s) => s.isActive);
+  const start = useCallback<Start>(async (userName, promptId) => {
+    if (!mounted.current || useOnboardingStore.getState().isActive) return;
+    // Keep a resumed editor read-only from navigation until the tour fills it.
+    setOverlay(null);
+    useOnboardingStore.getState().start(userName, promptId);
+    try {
+      const { OnboardingOverlay } = await import('./onboarding-overlay');
+      if (mounted.current) setOverlay(() => OnboardingOverlay);
+    } catch {
+      if (!mounted.current) return;
+      useOnboardingStore.getState().reset();
+      toast.error(
+        'Unable to load the tour. Check your connection and refresh the page to try again.',
+      );
+    }
+  }, []);
 
-  const start = useCallback(
-    (userName: string | null) => {
-      useOnboardingStore.getState().start(userName);
-      startNextStep('onboarding');
-    },
-    [startNextStep],
+  return (
+    <StartContext.Provider value={start}>
+      <div ref={attach} className="relative w-full">
+        {children}
+      </div>
+      {Overlay && isActive && <Overlay />}
+    </StartContext.Provider>
   );
-
-  return { start, isNextStepVisible, isActive, setCurrentStep, startNextStep };
 };

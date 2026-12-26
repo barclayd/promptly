@@ -7,7 +7,6 @@ import {
   IconFileAi,
   IconPuzzle,
 } from '@tabler/icons-react';
-import { useNextStep } from 'nextstepjs';
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
@@ -40,8 +39,7 @@ export const NavMain = ({
 }) => {
   const location = useLocation();
   const currentSection = location.pathname.split('/').filter(Boolean)[0] || '';
-  const { setCurrentStep } = useNextStep();
-  const isOnboardingActive = useOnboardingStore((s) => s.isActive);
+  const setCurrentStep = useOnboardingStore((s) => s.tour?.setCurrentStep);
   const hasCreatedPrompt = useOnboardingStore(
     (s) => s.createdPromptId !== null,
   );
@@ -53,7 +51,7 @@ export const NavMain = ({
     // If onboarding is active and we haven't created a prompt yet,
     // advance the tour to step 2 (dialog highlight) and fill inputs.
     // The dialog itself opens via DialogTrigger from the click.
-    if (isOnboardingActive && !hasCreatedPrompt) {
+    if (setCurrentStep && !hasCreatedPrompt) {
       setCurrentStep(2);
       const firstName = useOnboardingStore.getState().userName ?? 'there';
       fillCreateDialogInputs(firstName);

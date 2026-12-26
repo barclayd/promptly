@@ -1,7 +1,5 @@
 'use client';
 
-import type { Variants } from 'motion/react';
-import { motion, useAnimation } from 'motion/react';
 import type { HTMLAttributes } from 'react';
 import { forwardRef, useCallback, useImperativeHandle, useRef } from 'react';
 
@@ -16,70 +14,47 @@ interface ArrowUpIconProps extends HTMLAttributes<HTMLDivElement> {
   size?: number;
 }
 
-const PATH_VARIANTS: Variants = {
-  normal: { d: 'm5 12 7-7 7 7', translateY: 0 },
-  animate: {
-    d: 'm5 12 7-7 7 7',
-    translateY: [0, 3, 0],
-    transition: {
-      duration: 0.4,
-    },
-  },
-};
-
-const SECOND_PATH_VARIANTS: Variants = {
-  normal: { d: 'M12 19V5' },
-  animate: {
-    d: ['M12 19V5', 'M12 19V10', 'M12 19V5'],
-    transition: {
-      duration: 0.4,
-    },
-  },
-};
-
 const ArrowUpIcon = forwardRef<ArrowUpIconHandle, ArrowUpIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 16, ...props }, ref) => {
-    const controls = useAnimation();
-    const isControlledRef = useRef(false);
+    const head = useRef<SVGPathElement>(null);
+    const shaft = useRef<SVGPathElement>(null);
 
-    useImperativeHandle(ref, () => {
-      isControlledRef.current = true;
+    const stopAnimation = useCallback(() => {
+      for (const path of [head.current, shaft.current]) {
+        for (const animation of path?.getAnimations() ?? []) animation.cancel();
+      }
+    }, []);
 
-      return {
-        startAnimation: () => controls.start('animate'),
-        stopAnimation: () => controls.start('normal'),
+    const startAnimation = useCallback(() => {
+      stopAnimation();
+      const timing = {
+        duration: 200,
+        easing: 'ease-in-out',
+        iterations: 2,
+        direction: 'alternate' as const,
       };
-    });
+      head.current?.animate(
+        { transform: ['translateY(0)', 'translateY(3px)'] },
+        timing,
+      );
+      shaft.current?.animate(
+        { transform: ['scaleY(1)', 'scaleY(0.643)'] },
+        timing,
+      );
+    }, [stopAnimation]);
 
-    const handleMouseEnter = useCallback(
-      (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
-          onMouseEnter?.(e);
-        } else {
-          controls.start('animate');
-        }
-      },
-      [controls, onMouseEnter],
-    );
-
-    const handleMouseLeave = useCallback(
-      (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
-          onMouseLeave?.(e);
-        } else {
-          controls.start('normal');
-        }
-      },
-      [controls, onMouseLeave],
-    );
+    useImperativeHandle(ref, () => ({ startAnimation, stopAnimation }), [
+      startAnimation,
+      stopAnimation,
+    ]);
 
     return (
       <div
         role="img"
         aria-label="Upgrade"
         className={cn('inline-flex', className)}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
+        onMouseEnter={ref ? onMouseEnter : startAnimation}
+        onMouseLeave={ref ? onMouseLeave : stopAnimation}
         {...props}
       >
         <svg
@@ -94,15 +69,11 @@ const ArrowUpIcon = forwardRef<ArrowUpIconHandle, ArrowUpIconProps>(
           width={size}
           xmlns="http://www.w3.org/2000/svg"
         >
-          <motion.path
-            animate={controls}
-            d="m5 12 7-7 7 7"
-            variants={PATH_VARIANTS}
-          />
-          <motion.path
-            animate={controls}
+          <path ref={head} d="m5 12 7-7 7 7" />
+          <path
+            ref={shaft}
             d="M12 19V5"
-            variants={SECOND_PATH_VARIANTS}
+            style={{ transformOrigin: '12px 19px' }}
           />
         </svg>
       </div>
