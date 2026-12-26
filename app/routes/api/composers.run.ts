@@ -1,4 +1,3 @@
-import { generateText } from 'ai';
 import { data } from 'react-router';
 import { cloudflareContext, orgContext, sessionContext } from '~/context';
 import {
@@ -9,7 +8,6 @@ import {
 import { writeComposerOutput } from '~/lib/composer-output.server';
 import { htmlToPlainText } from '~/lib/html-to-plain-text';
 import { preparePrompts } from '~/lib/prompt-interpolation';
-import { resolveModelForOrg } from '~/lib/resolve-model.server';
 import type { Route } from './+types/composers.run';
 
 type PromptVersionRow = {
@@ -230,6 +228,10 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
       return data({ error: 'Invalid inputData JSON' }, { status: 400 });
     }
   }
+
+  const { generateText, resolveModelForOrg } = await import(
+    '~/lib/ai-runtime.server'
+  );
 
   // Open NDJSON stream
   const { readable, writable } = new TransformStream<Uint8Array>();

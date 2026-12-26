@@ -1,7 +1,5 @@
-import { streamText } from 'ai';
 import { data } from 'react-router';
 import { cloudflareContext, orgContext, sessionContext } from '~/context';
-import { resolveModelForOrg } from '~/lib/resolve-model.server';
 import type { Route } from './+types/snippets.run';
 
 export const action = async ({ request, context }: Route.ActionArgs) => {
@@ -82,6 +80,9 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
   // Resolve model: try org LLM key first, then fall back to env var
   const modelId = requestedModel || 'claude-haiku-4.5';
 
+  const { streamText, resolveModelForOrg } = await import(
+    '~/lib/ai-runtime.server'
+  );
   const modelResult = await resolveModelForOrg({
     db,
     organizationId: org.organizationId,
