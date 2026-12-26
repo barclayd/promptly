@@ -397,30 +397,25 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
 
   const [pending, setPending] = useState<'idle' | 'typing' | 'queued'>('idle');
 
-  const lastInitializedRef = useRef<{
-    snippetId: string;
-    version: string | null;
-  } | null>(null);
-
-  const currentKey = `${loaderData.snippet.id}:${loaderData.currentVersion}`;
-  const lastKey = lastInitializedRef.current
-    ? `${lastInitializedRef.current.snippetId}:${lastInitializedRef.current.version}`
-    : null;
-  const needsInit =
-    lastKey !== currentKey ||
-    useSnippetEditorStore.getState()._snippetId !== loaderData.snippet.id;
-
-  if (needsInit) {
-    lastInitializedRef.current = {
-      snippetId: loaderData.snippet.id,
-      version: loaderData.currentVersion,
-    };
-    // The first edit after publishing changes the version to a draft.
-    // Its loader may arrive while the author is already typing the next edit.
-    const keepNewerEdit =
-      pending !== 'idle' && !isReadOnly && loaderData.hasDraft;
-    if (!keepNewerEdit)
-      useSnippetEditorStore.getState().initialize({
+  // Commit the selected version before notifying other store subscribers.
+  const lastInitializedRef = useRef<string | null>(null);
+  const editorKey = `${loaderData.snippet.id}:${loaderData.currentVersion}`;
+  const attachEditor = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      const store = useSnippetEditorStore.getState();
+      if (
+        lastInitializedRef.current === editorKey &&
+        store._snippetId === loaderData.snippet.id
+      )
+        return;
+      lastInitializedRef.current = editorKey;
+      // The first edit after publishing changes the version to a draft.
+      // Its loader may arrive while the author is already typing the next edit.
+      const keepNewerEdit =
+        pending !== 'idle' && !isReadOnly && loaderData.hasDraft;
+      if (keepNewerEdit) return;
+      store.initialize({
         snippetId: loaderData.snippet.id,
         content: loaderData.content,
         model: loaderData.model,
@@ -428,7 +423,9 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
         lastOutputTokens: loaderData.lastOutputTokens,
         lastSystemInputTokens: loaderData.lastSystemInputTokens,
       });
-  }
+    },
+    [editorKey, loaderData, pending, isReadOnly],
+  );
 
   const content = useSnippetEditorStore((state) => state.content);
   const setContent = useSnippetEditorStore((state) => state.setContent);
@@ -644,7 +641,7 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col" ref={attachEditor}>
       {isViewingOldVersion && (
         <div className="bg-muted border-b px-4 pl-6 py-2 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">

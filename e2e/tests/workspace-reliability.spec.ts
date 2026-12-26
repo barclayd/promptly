@@ -202,6 +202,14 @@ test('mobile dashboard controls expose the sidebar and search by name', async ({
 test('snippet publishing waits for a confirmed save, including edits during a slow save', async ({
   authenticatedPage: page,
 }) => {
+  const renderErrors: string[] = [];
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      /Cannot update a component.*rendering/.test(message.text())
+    )
+      renderErrors.push(message.text());
+  });
   const created = await page.request.post('/api/snippets/create', {
     form: { name: `E2E save ${randomUUID()}` },
     maxRedirects: 0,
@@ -252,6 +260,7 @@ test('snippet publishing waits for a confirmed save, including edits during a sl
     await page.goto(`${path}?version=1.1.0`);
     await expect(input).toBeDisabled();
     await expect(input).toHaveValue('Final edit');
+    expect(renderErrors).toEqual([]);
   } finally {
     release.resolve();
     await page.request.post('/api/snippets/delete', {
