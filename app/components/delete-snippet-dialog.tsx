@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog';
 
+import { useRecentsContext } from '~/context/recents-context';
+
 type ActionData = { error?: string; success?: boolean };
 
 type DeleteSnippetDialogProps = {
@@ -29,17 +31,27 @@ export const DeleteSnippetDialog = ({
 }: DeleteSnippetDialogProps) => {
   const fetcher = useFetcher<ActionData>();
   const navigate = useNavigate();
-  const isSubmitting = fetcher.state === 'submitting';
+  const { removeRecent } = useRecentsContext();
+  const isSubmitting = fetcher.state !== 'idle';
 
   useEffect(() => {
     if (fetcher.data?.success) {
       onOpenChange(false);
-      navigate('/snippets');
+      removeRecent(`/snippets/${snippet.id}`);
+      navigate('/snippets', {
+        replace: true,
+        state: { deletedSnippetId: snippet.id },
+      });
     }
-  }, [fetcher.data, onOpenChange, navigate]);
+  }, [fetcher.data, onOpenChange, navigate, removeRecent, snippet.id]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isSubmitting) onOpenChange(next);
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <fetcher.Form method="post" action="/api/snippets/delete">
           <input type="hidden" name="snippetId" value={snippet.id} />

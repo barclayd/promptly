@@ -37,16 +37,19 @@ export const notifyProgressChange = () =>
 
 // --- localStorage utilities ---
 
-export const getOnboardingStep = (userId: string): number | null => {
+const readProgress = (key: string) => {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(STEP_KEY(userId));
-    if (raw === null) return null;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isNaN(parsed) ? null : parsed;
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
+};
+
+export const getOnboardingStep = (userId: string): number | null => {
+  const raw = readProgress(STEP_KEY(userId));
+  // The tour has ten steps indexed from 0 to 9.
+  return raw !== null && /^\d$/.test(raw) ? Number(raw) : null;
 };
 
 export const setOnboardingStep = (userId: string, step: number) => {
@@ -59,14 +62,8 @@ export const setOnboardingStep = (userId: string, step: number) => {
   }
 };
 
-export const getOnboardingPromptId = (userId: string): string | null => {
-  if (typeof window === 'undefined') return null;
-  try {
-    return localStorage.getItem(PROMPT_ID_KEY(userId));
-  } catch {
-    return null;
-  }
-};
+export const getOnboardingPromptId = (userId: string): string | null =>
+  readProgress(PROMPT_ID_KEY(userId));
 
 export const setOnboardingPromptId = (userId: string, promptId: string) => {
   if (typeof window === 'undefined') return;
@@ -113,14 +110,11 @@ export const useOnboardingProgress = (userId: string | null) => {
     () => {
       if (!userId) return JSON.stringify(NOT_VISIBLE);
       const highestStep = getOnboardingStep(userId);
-      const promptId = getOnboardingPromptId(userId);
-
-      // Not visible if user never started, or completed (step >= 9), or has completed flag
-      const isCompleted =
-        typeof window !== 'undefined' &&
-        localStorage.getItem(COMPLETED_KEY(userId)) === '1';
-
-      if (highestStep === null || highestStep >= 9 || isCompleted) {
+      if (
+        highestStep === null ||
+        highestStep >= 9 ||
+        readProgress(COMPLETED_KEY(userId)) === '1'
+      ) {
         return JSON.stringify(NOT_VISIBLE);
       }
 
@@ -129,7 +123,7 @@ export const useOnboardingProgress = (userId: string | null) => {
         milestone: stepToMilestone(highestStep),
         total: TOTAL_MILESTONES,
         highestStep,
-        promptId,
+        promptId: getOnboardingPromptId(userId),
       });
     },
     () => JSON.stringify(NOT_VISIBLE),

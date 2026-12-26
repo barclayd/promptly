@@ -15,8 +15,13 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type * as React from 'react';
-import { useCallback } from 'react';
-import { NavLink, useNavigate, useRouteLoaderData } from 'react-router';
+import { useCallback, useEffect, useRef } from 'react';
+import {
+  NavLink,
+  useLocation,
+  useNavigate,
+  useRouteLoaderData,
+} from 'react-router';
 import { NavDocuments } from '~/components/nav-documents';
 import { NavMain } from '~/components/nav-main';
 import { NavSecondary } from '~/components/nav-secondary';
@@ -32,6 +37,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '~/components/ui/sidebar';
 import { useRecentsContext } from '~/context/recents-context';
 import { clearOnboardingProgress } from '~/hooks/use-onboarding-progress';
@@ -145,6 +151,16 @@ export const SidebarLeft = ({
   const { recents } = useRecentsContext();
   const { start: startOnboarding } = useStartOnboarding();
   const navigate = useNavigate();
+  const { setOpenMobile } = useSidebar();
+  const { key } = useLocation();
+  const previousEntry = useRef(key);
+
+  // The dashboard layout stays mounted when switching sections. Close the
+  // mobile sheet once navigation commits, including Back and Forward.
+  useEffect(() => {
+    if (previousEntry.current !== key) setOpenMobile(false);
+    previousEntry.current = key;
+  }, [key, setOpenMobile]);
 
   const userId = rootData?.user?.id;
   const firstName = rootData?.user?.name?.split(' ')[0] ?? null;
@@ -208,7 +224,7 @@ export const SidebarLeft = ({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
+        <NavMain key={key} items={data.navMain} />
         {recentItems.length > 0 && <NavDocuments items={recentItems} />}
         <div className="mt-auto">
           <OnboardingProgressWidget userId={userId} firstName={firstName} />

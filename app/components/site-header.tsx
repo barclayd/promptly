@@ -19,7 +19,7 @@ type SiteHeaderProps = {
 };
 
 export const SiteHeader = ({ promptId }: SiteHeaderProps) => {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
   const rootData = useRouteLoaderData<typeof rootLoader>('root');
   const { users, isConnected, subscribeToEvents } = usePresence(promptId);
 
@@ -83,6 +83,8 @@ export const SiteHeader = ({ promptId }: SiteHeaderProps) => {
           className="h-8 w-8"
           variant="ghost"
           size="icon"
+          aria-label="Toggle sidebar"
+          aria-expanded={isMobile ? openMobile : open}
           onClick={toggleSidebar}
         >
           <SidebarIcon />

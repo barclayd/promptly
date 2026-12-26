@@ -42,7 +42,7 @@ export const PublishSnippetDialog = ({
   disabled,
 }: PublishSnippetDialogProps) => {
   const fetcher = useFetcher<ActionData>();
-  const isSubmitting = fetcher.state === 'submitting';
+  const isSubmitting = fetcher.state !== 'idle';
   const [version, setVersion] = useState(suggestedVersion);
   const [open, setOpen] = useState(false);
 
@@ -57,8 +57,10 @@ export const PublishSnippetDialog = ({
   }, [fetcher.data]);
 
   const handleOpenChange = (isOpen: boolean) => {
+    if (isSubmitting) return;
     setOpen(isOpen);
     if (!isOpen) {
+      fetcher.reset();
       setVersion(suggestedVersion);
     }
   };
@@ -104,18 +106,23 @@ export const PublishSnippetDialog = ({
                 onChange={setVersion}
                 autoFocus={open}
               />
-              {fetcher.data?.error && (
-                <p className="text-destructive text-sm">{fetcher.data.error}</p>
+              {!isSubmitting && fetcher.data?.error && (
+                <p role="alert" className="text-destructive text-sm">
+                  {fetcher.data.error}
+                </p>
               )}
             </div>
           </div>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline" type="button">
+              <Button variant="outline" type="button" disabled={isSubmitting}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={isSubmitting || !version}>
+            <Button
+              type="submit"
+              disabled={isSubmitting || disabled || !version}
+            >
               {isSubmitting ? 'Publishing...' : 'Publish'}
             </Button>
           </DialogFooter>

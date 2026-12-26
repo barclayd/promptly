@@ -2,6 +2,7 @@ import { ArrowLeft, GitBranch, RssIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   data,
+  useBlocker,
   useFetcher,
   useLocation,
   useNavigate,
@@ -297,6 +298,25 @@ export const action = async ({
   }
 };
 
+// Keep the draft in the editor if a request fails before the server responds.
+export const clientAction = async ({
+  serverAction,
+  request,
+}: Route.ClientActionArgs) => {
+  try {
+    return await serverAction();
+  } catch (error) {
+    if (error instanceof Response || request.signal.aborted) throw error;
+    return data(
+      {
+        error:
+          'Could not save this snippet. Check your connection and try again.',
+      },
+      { status: 503 },
+    );
+  }
+};
+
 export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<typeof action>();
   const { triggerTest } = useOutletContext<SnippetDetailContext>();
@@ -375,7 +395,7 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
     setRemoteCursors(cursorArray);
   }, [cursors]);
 
-  const initialContentRef = useRef(loaderData.content);
+  const [pending, setPending] = useState<'idle' | 'typing' | 'queued'>('idle');
 
   const lastInitializedRef = useRef<{
     snippetId: string;
@@ -395,42 +415,39 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
       snippetId: loaderData.snippet.id,
       version: loaderData.currentVersion,
     };
-    initialContentRef.current = loaderData.content;
-
-    useSnippetEditorStore.getState().initialize({
-      snippetId: loaderData.snippet.id,
-      content: loaderData.content,
-      model: loaderData.model,
-      testUserMessage: loaderData.testUserMessage,
-      lastOutputTokens: loaderData.lastOutputTokens,
-      lastSystemInputTokens: loaderData.lastSystemInputTokens,
-    });
+    // The first edit after publishing changes the version to a draft.
+    // Its loader may arrive while the author is already typing the next edit.
+    const keepNewerEdit =
+      pending !== 'idle' && !isReadOnly && loaderData.hasDraft;
+    if (!keepNewerEdit)
+      useSnippetEditorStore.getState().initialize({
+        snippetId: loaderData.snippet.id,
+        content: loaderData.content,
+        model: loaderData.model,
+        testUserMessage: loaderData.testUserMessage,
+        lastOutputTokens: loaderData.lastOutputTokens,
+        lastSystemInputTokens: loaderData.lastSystemInputTokens,
+      });
   }
 
   const content = useSnippetEditorStore((state) => state.content);
   const setContent = useSnippetEditorStore((state) => state.setContent);
 
-  const isPendingSaveRef = useRef(false);
-  const lastSavedAtRef = useRef<number | null>(null);
+  const debouncedSave = useDebouncedCallback(() => setPending('queued'), 1000);
 
-  const debouncedSave = useDebouncedCallback(() => {
-    const state = useSnippetEditorStore.getState();
-    const now = Date.now();
-
-    if (isPendingSaveRef.current) {
-      lastSavedAtRef.current = now;
-    }
-
-    fetcher.submit({ content: state.content }, { method: 'post' });
-
-    isPendingSaveRef.current = false;
-  }, 1000);
+  // Serialize writes. A second fetcher submission would cancel the response
+  // but could still leave the older write running on the server.
+  useEffect(() => {
+    if (pending !== 'queued' || fetcher.state !== 'idle' || isReadOnly) return;
+    setPending('idle');
+    void fetcher.submit({ content }, { method: 'post' });
+  }, [pending, fetcher, content, isReadOnly]);
 
   const handleContentChange = useCallback(
     (value: string) => {
       setContent(value);
       sendContentUpdate?.('systemMessage', value);
-      isPendingSaveRef.current = true;
+      setPending('typing');
       debouncedSave();
     },
     [setContent, sendContentUpdate, debouncedSave],
@@ -449,7 +466,67 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
     [debouncedCursorUpdate],
   );
 
-  const isContentDirty = content !== initialContentRef.current;
+  const saving = pending !== 'idle' || fetcher.state !== 'idle';
+  const result = fetcher.data;
+  const saveError =
+    !isReadOnly && !saving && result && 'error' in result ? result.error : null;
+  const lastSavedAt = result && 'savedAt' in result ? result.savedAt : null;
+  const isContentDirty =
+    Boolean(saveError) || content.trim() !== loaderData.content;
+
+  // Remote collaborators can also change the displayed text. Only our own
+  // unconfirmed edits should trigger a browser warning.
+  const hasUnsavedEdit =
+    !isReadOnly &&
+    (saving || Boolean(saveError)) &&
+    content.trim() !== loaderData.content;
+
+  useEffect(() => {
+    if (!hasUnsavedEdit) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const flushOnHide = () => {
+      if (document.hidden) debouncedSave.flush();
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    document.addEventListener('visibilitychange', flushOnHide);
+    return () => {
+      window.removeEventListener('beforeunload', warnBeforeLeaving);
+      document.removeEventListener('visibilitychange', flushOnHide);
+    };
+  }, [hasUnsavedEdit, debouncedSave]);
+
+  // Save before changing routes or versions. Deleting the snippet already
+  // required confirmation, so its success redirect can proceed immediately.
+  const blocker = useBlocker(
+    ({ nextLocation }) =>
+      (saving || hasUnsavedEdit) &&
+      nextLocation.state?.deletedSnippetId !== loaderData.snippet.id,
+  );
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (pending === 'typing') debouncedSave.flush();
+    if (saving) return;
+    if (
+      hasUnsavedEdit &&
+      !window.confirm('Discard your unsaved snippet changes and leave?')
+    ) {
+      blocker.reset();
+      return;
+    }
+    if (saveError) fetcher.reset();
+    blocker.proceed();
+  }, [
+    blocker,
+    pending,
+    debouncedSave,
+    saving,
+    hasUnsavedEdit,
+    saveError,
+    fetcher,
+  ]);
 
   const suggestedVersion = useMemo(() => {
     if (!loaderData.lastPublishedVersion) return '1.0.0';
@@ -468,7 +545,12 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
     loaderData.lastPublishedContent,
   ]);
 
-  const canPublish = loaderData.hasDraft && hasContentChanges && !isReadOnly;
+  const canPublish =
+    loaderData.hasDraft &&
+    hasContentChanges &&
+    !isReadOnly &&
+    !saving &&
+    !isContentDirty;
 
   const handleBackToLatest = useCallback(() => {
     navigate(location.pathname);
@@ -581,15 +663,18 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
                 snippet={loaderData.snippet}
                 isOwner={loaderData.isOwner}
                 discardToVersion={
-                  loaderData.hasDraft ? loaderData.lastPublishedVersion : null
+                  loaderData.hasDraft && !saving
+                    ? loaderData.lastPublishedVersion
+                    : null
                 }
                 onBeforeDiscard={debouncedSave.cancel}
-                onDiscarded={() =>
+                onDiscarded={() => {
+                  fetcher.reset();
                   sendContentUpdate?.(
                     'systemMessage',
                     loaderData.lastPublishedContent ?? '',
-                  )
-                }
+                  );
+                }}
               />
               <PublishSnippetDialog
                 snippetId={loaderData.snippet.id}
@@ -621,9 +706,8 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
               value={content}
               onChange={isReadOnly ? undefined : handleContentChange}
               isDirty={isContentDirty}
-              isPendingSave={isPendingSaveRef.current}
-              isSaving={false}
-              lastSavedAt={lastSavedAtRef.current}
+              isSaving={saving}
+              lastSavedAt={isContentDirty || isReadOnly ? null : lastSavedAt}
               onTest={triggerTest}
               textareaRef={(el) => {
                 systemTextareaRef.current = el;
@@ -641,6 +725,21 @@ export default function SnippetDetail({ loaderData }: Route.ComponentProps) {
               disabled={isReadOnly}
               costCalculator={<SnippetCostCalculatorPopover />}
             />
+            {saveError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 text-sm text-destructive"
+              >
+                {saveError}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPending('queued')}
+                >
+                  Retry save
+                </Button>
+              </div>
+            )}
             {!isReadOnly && (
               <div className="mt-4 md:hidden">
                 <PublishSnippetDialog

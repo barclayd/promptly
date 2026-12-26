@@ -79,6 +79,7 @@ export const NavMain = ({
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
+                    aria-label="More creation options"
                     className="flex h-8 shrink-0 items-center justify-center rounded-r-md border-l border-primary-foreground/20 bg-primary px-1.5 text-primary-foreground transition-colors hover:bg-primary/90"
                   >
                     <IconChevronDown className="size-3.5" />
