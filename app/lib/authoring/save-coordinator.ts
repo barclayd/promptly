@@ -58,7 +58,9 @@ export type SaveCoordinatorOptions<T, P> = {
 };
 
 const freeze = <T>(value: T): T => {
-  if (value !== null && typeof value === 'object') {
+  // External values always enter through copy(). Frozen branches here were
+  // already traversed by an earlier snapshot.
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) freeze(child);
     Object.freeze(value);
   }
@@ -105,8 +107,8 @@ export const createSaveCoordinator = <T extends object, P = unknown>(
   const buildSnapshot = (): SaveCoordinatorSnapshot<T, P> =>
     freeze({
       revision: acknowledged.revision,
-      definition: freeze(definition()),
-      pending: freeze(pending),
+      definition: definition(),
+      pending,
       inFlight: active,
       isSaving,
       dirty:

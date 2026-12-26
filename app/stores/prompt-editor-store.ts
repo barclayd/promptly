@@ -1,5 +1,6 @@
 import { temporal } from 'zundo';
 import { create } from 'zustand';
+import { shallow } from 'zustand/vanilla/shallow';
 import type { SchemaField } from '~/lib/schema-types';
 
 export type AttachedSnippet = {
@@ -274,8 +275,18 @@ export const usePromptEditorStore = create<PromptEditorStore>()(
         createThrottle<typeof handleSet>((state) => {
           handleSet(state);
         }, 500),
-      equality: (pastState, currentState) =>
-        JSON.stringify(pastState) === JSON.stringify(currentState),
+      equality: (pastState, currentState) => {
+        // Typing changes the undo state without needing to compare the input data.
+        if (
+          pastState.systemMessage !== currentState.systemMessage ||
+          pastState.userMessage !== currentState.userMessage
+        )
+          return false;
+        return (
+          shallow(pastState, currentState) ||
+          JSON.stringify(pastState) === JSON.stringify(currentState)
+        );
+      },
     },
   ),
 );

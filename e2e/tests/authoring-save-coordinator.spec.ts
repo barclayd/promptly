@@ -540,3 +540,19 @@ test('a new publication cannot clear a rejected draft or an uncertain publicatio
   });
   expect(publication.calls).toHaveLength(1);
 });
+
+test('a shallow-frozen patch is copied and frozen through its nested fields', () => {
+  const { coordinator } = setup();
+  const patch = Object.freeze({ references: ['snippet-a'] });
+  coordinator.stage(patch);
+  const staged = coordinator.getSnapshot();
+  patch.references.push('caller change');
+  coordinator.stage({ content: 'Latest' });
+  const latest = coordinator.getSnapshot();
+
+  expect(latest.definition.references).toEqual(['snippet-a']);
+  expect(latest.definition.references).toBe(staged.definition.references);
+  expect(Object.isFrozen(latest.pending)).toBe(true);
+  expect(Object.isFrozen(latest.definition.references)).toBe(true);
+  expect(Object.isFrozen(latest.definition.config)).toBe(true);
+});
