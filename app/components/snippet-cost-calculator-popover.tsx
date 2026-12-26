@@ -219,7 +219,11 @@ export const SnippetCostCalculatorPopover = () => {
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <InputGroupButton variant="ghost" size="icon-xs">
+        <InputGroupButton
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Cost calculator for snippet"
+        >
           <CurrencyIcon className="size-4" />
         </InputGroupButton>
       </PopoverTrigger>

@@ -231,9 +231,18 @@ export const ComposerEditor = ({
             size="icon-xs"
             className={cn(
               'transition-opacity duration-200',
-              !isDirty && 'opacity-40 pointer-events-none',
+              isDirty
+                ? 'disabled:opacity-100'
+                : 'opacity-40 pointer-events-none',
             )}
-            disabled={!isDirty}
+            disabled
+            aria-label={
+              isCurrentlySaving
+                ? 'Saving composer'
+                : isDirty
+                  ? 'Composer has unsaved changes'
+                  : 'Composer saved'
+            }
           >
             {isCurrentlySaving ? (
               <Loader2 className="size-4 animate-spin" />

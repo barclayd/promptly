@@ -322,7 +322,11 @@ export const CostCalculatorPopover = ({
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <InputGroupButton variant="ghost" size="icon-xs">
+        <InputGroupButton
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Cost calculator for ${title}`}
+        >
           <CurrencyIcon className="size-4" />
         </InputGroupButton>
       </PopoverTrigger>

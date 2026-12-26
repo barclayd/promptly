@@ -482,7 +482,11 @@ export const SnippetPicker = ({
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <InputGroupButton variant="ghost" size="icon-xs">
+            <InputGroupButton
+              variant="ghost"
+              size="icon-xs"
+              aria-label={hasSnippets ? 'Manage snippets' : 'Attach snippet'}
+            >
               <IconPuzzle className={cn(hasSnippets && 'text-emerald-500')} />
             </InputGroupButton>
           </PopoverTrigger>

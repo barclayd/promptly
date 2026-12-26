@@ -51,6 +51,7 @@ export const ToolbarOverflowMenu = ({
     }
   }
 
+  const triggerLabel = 'More options';
   return (
     <DropdownMenu>
       <Tooltip>
@@ -61,13 +62,14 @@ export const ToolbarOverflowMenu = ({
               size="icon"
               className="size-7 rounded-sm focus-visible:ring-0"
               type="button"
+              aria-label={triggerLabel}
             >
               <IconChevronRight className="size-4" />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          More options
+          {triggerLabel}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-[180px]">

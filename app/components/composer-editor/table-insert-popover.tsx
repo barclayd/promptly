@@ -61,6 +61,7 @@ export const TableInsertPopover = ({ editor }: TableInsertPopoverProps) => {
                 isInTable && 'bg-accent text-accent-foreground',
               )}
               type="button"
+              aria-label={isInTable ? 'Edit table' : 'Insert table'}
             >
               <IconTable className="size-4" />
             </Button>

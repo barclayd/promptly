@@ -79,7 +79,9 @@ export const ColorPalettePopover = ({
     <Popover>
       <Tooltip>
         <TooltipTrigger asChild>
-          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverTrigger asChild aria-label={label}>
+            {trigger}
+          </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
           {label}
@@ -98,6 +100,7 @@ export const ColorPalettePopover = ({
                     variant="outline"
                     size="icon"
                     className="size-6 rounded-sm"
+                    aria-label={`Remove ${label}`}
                     onClick={() => handleSelectColor('')}
                     type="button"
                   >
@@ -115,6 +118,7 @@ export const ColorPalettePopover = ({
                       'size-6 rounded-sm border border-border/50 transition-transform hover:scale-110 cursor-pointer',
                       type === 'text' && 'ring-1 ring-inset ring-white/20',
                     )}
+                    aria-label={`${color.name} ${label}`}
                     style={{ backgroundColor: color.value }}
                     onClick={() => handleSelectColor(color.value)}
                   />

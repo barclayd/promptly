@@ -1,16 +1,8 @@
 'use client';
 
 import { IconDotsVertical, IconEye } from '@tabler/icons-react';
-import {
-  type ColumnDef,
-  createPaginatedRowModel,
-  flexRender,
-  rowPaginationFeature,
-  tableFeatures,
-  useTable,
-} from '@tanstack/react-table';
-import { useSyncExternalStore } from 'react';
-import { useSearchParams } from 'react-router';
+import { useState, useSyncExternalStore } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import {
@@ -36,7 +28,6 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
-import { cn } from '~/lib/utils';
 
 export type Version = {
   major: number | null;
@@ -78,21 +69,7 @@ const VersionDate = ({ timestamp }: { timestamp: number }) => {
   return <time dateTime={iso}>{formatted}</time>;
 };
 
-const ViewVersionAction = ({ version }: { version: Version }) => {
-  const [, setSearchParams] = useSearchParams();
-  const versionString = formatVersion(version);
-
-  const handleViewVersion = () => {
-    if (versionString !== null) {
-      setSearchParams({ version: versionString });
-    }
-  };
-
-  // Don't show action menu for drafts (version is null)
-  if (versionString === null) {
-    return null;
-  }
-
+const ViewVersionAction = ({ to }: { to: string }) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -106,133 +83,87 @@ const ViewVersionAction = ({ version }: { version: Version }) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-32">
-        <DropdownMenuItem onClick={handleViewVersion}>
-          <IconEye className="size-3.5" />
-          View version
+        <DropdownMenuItem asChild>
+          <Link to={to} preventScrollReset>
+            <IconEye className="size-3.5" />
+            View version
+          </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 };
 
-const features = tableFeatures({
-  rowPaginationFeature,
-  paginatedRowModel: createPaginatedRowModel(),
-});
+const Status = ({ version }: { version: Version }) => (
+  <Badge
+    variant={version.published_at ? 'default' : 'outline'}
+    className="text-[10px] px-1.5 py-0 font-normal whitespace-nowrap @max-[10rem]:px-1"
+  >
+    {version.published_at ? 'Published' : 'Draft'}
+  </Badge>
+);
 
-const columns: ColumnDef<typeof features, Version>[] = [
-  {
-    id: 'version',
-    header: () => <span className="text-xs">Version</span>,
-    cell: ({ row }) => {
-      const versionString = formatVersion(row.original);
-      return (
-        <span className="text-xs font-mono whitespace-nowrap">
-          {versionString ?? 'Latest'}
-        </span>
-      );
-    },
-    meta: { className: 'w-[60px]' },
-  },
-  {
-    id: 'status',
-    header: () => <span className="text-xs">Status</span>,
-    cell: ({ row }) => (
-      <Badge
-        variant={row.original.published_at ? 'default' : 'outline'}
-        className="text-[10px] px-1.5 py-0 font-normal whitespace-nowrap"
-      >
-        {row.original.published_at ? 'Published' : 'Draft'}
-      </Badge>
-    ),
-    meta: { className: 'w-[70px]' },
-  },
-  {
-    id: 'last_updated',
-    header: () => <span className="text-xs">Last Updated</span>,
-    cell: ({ row }) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted-foreground whitespace-nowrap">
-          {row.original.updated_at ? (
-            <VersionDate timestamp={row.original.updated_at} />
-          ) : (
-            '-'
-          )}
-        </span>
-        <span className="text-[10px] text-muted-foreground/70 truncate max-w-[100px]">
-          {row.original.updated_by ?? '-'}
-        </span>
+const VersionDetails = ({ version }: { version: Version }) => (
+  <details className="text-xs text-muted-foreground @xl:hidden">
+    <summary className="cursor-pointer py-0.5">
+      {version.updated_at ? (
+        <>
+          <span className="sr-only">Last updated </span>
+          <VersionDate timestamp={version.updated_at} />
+        </>
+      ) : (
+        'Details'
+      )}
+    </summary>
+    <dl className="grid gap-1 py-1 wrap-anywhere">
+      <div>
+        <dt>Last updated by</dt>
+        <dd className="text-foreground">{version.updated_by ?? '-'}</dd>
       </div>
-    ),
-    meta: { className: 'w-[130px]' },
-  },
-  {
-    accessorKey: 'published_at',
-    header: () => <span className="text-xs">Published</span>,
-    cell: ({ row }) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted-foreground whitespace-nowrap">
-          {row.original.published_at ? (
-            <VersionDate timestamp={row.original.published_at} />
-          ) : (
-            '-'
-          )}
-        </span>
-        {row.original.published_at && (
-          <span className="text-[10px] text-muted-foreground/70 truncate max-w-[100px]">
-            {row.original.published_by ?? '-'}
-          </span>
-        )}
+      {version.published_at && (
+        <div>
+          <dt>Published</dt>
+          <dd className="text-foreground">
+            <VersionDate timestamp={version.published_at} />
+            <br />
+            {version.published_by ?? '-'}
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>Created by</dt>
+        <dd className="text-foreground">{version.created_by ?? '-'}</dd>
       </div>
-    ),
-    meta: { className: 'w-[130px]' },
-  },
-  {
-    accessorKey: 'created_by',
-    header: () => <span className="text-xs">Created By</span>,
-    cell: ({ row }) => (
-      <span className="text-xs text-muted-foreground truncate block max-w-[100px]">
-        {row.original.created_by ?? '-'}
+    </dl>
+  </details>
+);
+
+const VersionEvent = ({
+  timestamp,
+  name,
+}: {
+  timestamp: number | null;
+  name: string | null;
+}) => (
+  <TableCell className="hidden h-9 w-[130px] px-2 py-1.5 @xl:table-cell">
+    <div className="flex flex-col gap-0.5 text-muted-foreground">
+      <span className="text-xs">
+        {timestamp ? <VersionDate timestamp={timestamp} /> : '-'}
       </span>
-    ),
-    meta: { className: 'w-auto' },
-  },
-  {
-    id: 'actions',
-    cell: ({ row }) => <ViewVersionAction version={row.original} />,
-    meta: { className: 'w-[40px]' },
-  },
-];
+      {name && (
+        <span title={name} className="text-[10px] truncate max-w-[100px]">
+          {name}
+        </span>
+      )}
+    </div>
+  </TableCell>
+);
+
+const pageSize = 5;
 
 export const VersionsTable = ({ versions }: { versions: Version[] }) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const currentVersion = searchParams.get('version');
-
-  const table = useTable({
-    features,
-    data: versions,
-    columns,
-    getRowId: (row) => formatVersion(row) ?? 'draft',
-    initialState: {
-      pagination: {
-        pageIndex: 0,
-        pageSize: 5,
-      },
-    },
-  });
-
-  const handleRowClick = (version: Version) => {
-    const versionString = formatVersion(version);
-    if (versionString !== null) {
-      // Navigate to published version
-      setSearchParams({ version: versionString });
-    } else {
-      // Navigate to latest (draft) by clearing version param
-      setSearchParams({});
-    }
-  };
-
-  if (versions.length === 0) {
+  const { pathname, search } = useLocation();
+  if (!versions.length) {
     return (
       <div className="px-2 py-4 text-sm text-muted-foreground">
         No versions yet.
@@ -240,94 +171,141 @@ export const VersionsTable = ({ versions }: { versions: Version[] }) => {
     );
   }
 
-  return (
-    <div className="px-2 py-2">
-      <div className="rounded-md border overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table className="min-w-[520px]">
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="hover:bg-transparent">
-                  {headerGroup.headers.map((header) => {
-                    const meta = header.column.columnDef.meta as
-                      | { className?: string }
-                      | undefined;
-                    return (
-                      <TableHead
-                        key={header.id}
-                        className={cn(
-                          'h-8 px-2 first:pl-3 last:pr-2',
-                          meta?.className,
-                        )}
-                      >
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
-                            )}
-                      </TableHead>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((row) => {
-                const versionString = formatVersion(row.original);
-                const isCurrentVersion =
-                  versionString === currentVersion ||
-                  (versionString === null && currentVersion === null);
+  // Start on the selected page for deep links, Back and Forward. A loader
+  // refresh for the same location should keep the user's pagination choice.
+  return <VersionHistory key={pathname + search} versions={versions} />;
+};
 
-                return (
-                  <TableRow
-                    key={row.id}
-                    className={cn(
-                      'cursor-pointer transition-colors',
-                      isCurrentVersion
-                        ? 'bg-muted hover:bg-muted'
-                        : 'hover:bg-muted/50',
-                    )}
-                    onClick={() => handleRowClick(row.original)}
-                  >
-                    {row.getAllCells().map((cell) => {
-                      const meta = cell.column.columnDef.meta as
-                        | { className?: string }
-                        | undefined;
-                      return (
-                        <TableCell
-                          key={cell.id}
-                          className={cn(
-                            'h-9 px-2 py-1.5 first:pl-3 last:pr-2 overflow-hidden',
-                            meta?.className,
-                          )}
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+const VersionHistory = ({ versions }: { versions: Version[] }) => {
+  const { pathname, hash } = useLocation();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const currentVersion = searchParams.get('version');
+  const selected = versions.findIndex(
+    (version) => formatVersion(version) === currentVersion,
+  );
+  const [page, setPage] = useState<number>();
+  const totalPages = Math.ceil(versions.length / pageSize);
+  const currentPage = Math.min(
+    totalPages - 1,
+    page ?? Math.floor(Math.max(0, selected) / pageSize),
+  );
+  const startIndex = currentPage * pageSize;
+  const pageRows = versions.slice(startIndex, startIndex + pageSize);
+
+  return (
+    <div className="@container px-2 py-2">
+      <div className="rounded-md border overflow-hidden">
+        <Table
+          className="table-fixed @xl:table-auto"
+          aria-label="Version history"
+        >
+          <TableHeader className="hidden @xl:table-header-group">
+            <TableRow className="hover:bg-transparent">
+              {[
+                'Version',
+                'Status',
+                'Last Updated',
+                'Published',
+                'Created By',
+                '',
+              ].map((label) => (
+                <TableHead key={label} className="h-8 px-2 first:pl-3 text-xs">
+                  {label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {pageRows.map((version, index) => {
+              const label = formatVersion(version);
+              const params = new URLSearchParams(searchParams);
+              if (label) params.set('version', label);
+              else params.delete('version');
+              const to = pathname + (params.size ? `?${params}` : '') + hash;
+              const isCurrent =
+                startIndex + index === (currentVersion ? selected : 0);
+              return (
+                <TableRow
+                  key={label ?? 'draft'}
+                  data-state={isCurrent ? 'selected' : undefined}
+                  className="cursor-pointer"
+                  onClick={(event) => {
+                    // Links, the menu portal and the disclosure own their clicks.
+                    if (
+                      event.target instanceof Element &&
+                      event.target.closest('a,button,details')
+                    )
+                      return;
+                    navigate(to, { preventScrollReset: true });
+                  }}
+                >
+                  <TableCell className="h-9 px-2 py-1 whitespace-normal @max-[10rem]:px-1 @xl:w-[60px] @xl:pl-3">
+                    <div className="flex items-center flex-wrap gap-1 min-h-6 @max-[10rem]:gap-0.5">
+                      <Link
+                        to={to}
+                        preventScrollReset
+                        aria-current={isCurrent ? 'page' : undefined}
+                        className="font-mono text-xs hover:underline wrap-anywhere @xl:whitespace-nowrap"
+                      >
+                        {label ?? 'Latest'}
+                      </Link>
+                      <span className="@xl:hidden">
+                        <Status version={version} />
+                      </span>
+                      {label && (
+                        <div className="ml-auto @xl:hidden">
+                          <ViewVersionAction to={to} />
+                        </div>
+                      )}
+                    </div>
+                    <VersionDetails version={version} />
+                  </TableCell>
+                  <TableCell className="hidden h-9 w-[70px] px-2 py-1.5 @xl:table-cell">
+                    <Status version={version} />
+                  </TableCell>
+                  <VersionEvent
+                    timestamp={version.updated_at}
+                    name={version.updated_by ?? '-'}
+                  />
+                  <VersionEvent
+                    timestamp={version.published_at}
+                    name={
+                      version.published_at
+                        ? (version.published_by ?? '-')
+                        : null
+                    }
+                  />
+                  <TableCell className="hidden h-9 px-2 py-1.5 @xl:table-cell">
+                    <span
+                      className="text-xs text-muted-foreground truncate block max-w-[100px]"
+                      title={version.created_by ?? undefined}
+                    >
+                      {version.created_by ?? '-'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="hidden h-9 w-[40px] px-2 py-1.5 @xl:table-cell">
+                    {label && <ViewVersionAction to={to} />}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       </div>
-      {table.getPageCount() > 1 && (
+      {totalPages > 1 && (
         <Pagination className="pt-2">
           <PaginationContent>
             <PaginationItem>
               <PaginationPrevious
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage === 0}
               />
             </PaginationItem>
+            <PaginationItem className="px-1 text-xs tabular-nums @min-[18rem]:hidden">
+              {currentPage + 1} / {totalPages}
+            </PaginationItem>
             {(() => {
-              const currentPage = table.state.pagination.pageIndex;
-              const totalPages = table.getPageCount();
               const pages: (number | 'ellipsis')[] = [];
 
               if (totalPages <= 5) {
@@ -353,6 +331,7 @@ export const VersionsTable = ({ versions }: { versions: Version[] }) => {
               return pages.map((page, idx) =>
                 page === 'ellipsis' ? (
                   <PaginationItem
+                    className="hidden @min-[18rem]:block"
                     key={
                       idx < pages.length / 2 ? 'ellipsis-start' : 'ellipsis-end'
                     }
@@ -360,10 +339,13 @@ export const VersionsTable = ({ versions }: { versions: Version[] }) => {
                     <PaginationEllipsis />
                   </PaginationItem>
                 ) : (
-                  <PaginationItem key={page}>
+                  <PaginationItem
+                    key={page}
+                    className="hidden @min-[18rem]:block"
+                  >
                     <PaginationLink
                       isActive={currentPage === page}
-                      onClick={() => table.setPageIndex(page)}
+                      onClick={() => setPage(page)}
                     >
                       {page + 1}
                     </PaginationLink>
@@ -373,8 +355,8 @@ export const VersionsTable = ({ versions }: { versions: Version[] }) => {
             })()}
             <PaginationItem>
               <PaginationNext
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage === totalPages - 1}
               />
             </PaginationItem>
           </PaginationContent>

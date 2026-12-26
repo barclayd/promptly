@@ -592,18 +592,18 @@ export const SidebarRight = forwardRef<SidebarRightHandle, SidebarRightProps>(
                   <SidebarGroupContent>
                     <VersionsTable versions={versions} />
                     {versions.length >= 2 && params.promptId && (
-                      <div className="px-2 pb-2">
+                      <div className="@container px-2 pb-2">
                         <Button
                           asChild
                           variant="outline"
                           size="sm"
-                          className="w-full"
+                          className="w-full h-auto min-h-8 whitespace-normal py-1 text-center"
                         >
                           <Link
                             to={`/prompts/${params.promptId}/compare`}
                             data-testid="compare-versions-cta"
                           >
-                            <IconGitCompare className="size-3.5" />
+                            <IconGitCompare className="hidden size-3.5 @min-[161px]:block" />
                             Compare versions
                           </Link>
                         </Button>

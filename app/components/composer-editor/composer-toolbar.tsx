@@ -371,6 +371,9 @@ export const ComposerToolbar = ({
                   editor.isActive('link') && 'bg-accent text-accent-foreground',
                 )}
                 type="button"
+                aria-label={
+                  editor.isActive('link') ? 'Edit link' : 'Insert link'
+                }
               >
                 <IconLink className="size-4" />
               </Button>
@@ -467,6 +470,8 @@ export const ComposerToolbar = ({
   return (
     <div
       ref={ref}
+      role="toolbar"
+      aria-label="Composer formatting"
       className="flex flex-1 min-w-0 items-center gap-0.5 overflow-hidden"
     >
       {finalOrderedIds.map((id, i) => {

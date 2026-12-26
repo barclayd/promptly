@@ -52,6 +52,7 @@ export const ToolbarListDropdown = ({ editor }: ToolbarListDropdownProps) => {
   const TriggerIcon = activeList?.Icon ?? IconList;
   const isActive = !!activeList;
 
+  const triggerLabel = 'List';
   return (
     <DropdownMenu>
       <Tooltip>
@@ -64,6 +65,7 @@ export const ToolbarListDropdown = ({ editor }: ToolbarListDropdownProps) => {
                 isActive && 'bg-accent text-accent-foreground',
               )}
               type="button"
+              aria-label={triggerLabel}
             >
               <TriggerIcon className="size-4" />
               <IconChevronDown className="size-3 opacity-60" />
@@ -71,7 +73,7 @@ export const ToolbarListDropdown = ({ editor }: ToolbarListDropdownProps) => {
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          List
+          {triggerLabel}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="min-w-[140px]">

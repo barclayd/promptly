@@ -91,6 +91,7 @@ export const VariableRefPicker = ({
   triggerLabel,
   triggerIcon,
 }: VariableRefPickerProps) => {
+  const label = triggerLabel ?? 'Add variable reference';
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -162,6 +163,7 @@ export const VariableRefPicker = ({
             collapsed ? 'w-7 px-0' : 'gap-1 px-2 text-xs font-medium',
           )}
           type="button"
+          aria-label={collapsed ? label : undefined}
           onClick={() => setOpen((prev) => !prev)}
         >
           {triggerIcon ?? <IconCode className="size-3.5" />}
@@ -195,6 +197,7 @@ export const VariableRefPicker = ({
                 collapsed ? 'w-7 px-0' : 'gap-1 px-2 text-xs font-medium',
               )}
               type="button"
+              aria-label={collapsed ? label : undefined}
             >
               <IconCode className="size-3.5" />
               {!collapsed && <span>Add variable</span>}
@@ -202,7 +205,7 @@ export const VariableRefPicker = ({
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          {triggerLabel ?? 'Add variable reference'}
+          {label}
         </TooltipContent>
       </Tooltip>
       <PopoverContent className="w-64 p-0" side="bottom" align="start">
