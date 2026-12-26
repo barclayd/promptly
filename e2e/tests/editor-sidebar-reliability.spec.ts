@@ -154,9 +154,23 @@ test('prompt editor restores wide navigation and clears an open drawer across br
     // The editor stacks below 768px. Navigation uses a drawer on both sides.
     for (const width of [767, 768]) {
       await resize(width);
-      await expect(page.locator('#sidebar-right')).toHaveCount(
-        width === 767 ? 0 : 1,
-      );
+      const panel = page.locator('#sidebar-right');
+      await expect(panel).toBeVisible();
+      // Both panels stay mounted to preserve drafts during rotation.
+      await expect
+        .poll(() =>
+          panel.evaluate((node) => {
+            const main = document
+              .getElementById('main-content')
+              ?.getBoundingClientRect();
+            const right = node.getBoundingClientRect();
+            if (!main) return null;
+            if (right.top >= main.bottom - 1) return 'stacked';
+            if (right.left >= main.right - 1) return 'split';
+            return 'overlapping';
+          }),
+        )
+        .toBe(width === 767 ? 'stacked' : 'split');
       await expectClosedDrawer();
       await openDrawer();
       await page.keyboard.press('Escape');
