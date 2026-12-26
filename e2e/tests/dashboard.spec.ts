@@ -1,8 +1,47 @@
 import { RouterContextProvider } from 'react-router';
 import { cloudflareContext, orgContext } from '../../app/context';
+import { getDashboardData } from '../../app/lib/dashboard.server';
 import { loader } from '../../app/routes/dashboard';
-import { withAuthoringDatabase } from '../fixtures/authoring-database';
+import {
+  applyAuthoringFixtureMigration,
+  withAuthoringDatabase,
+} from '../fixtures/authoring-database';
 import { expect, test } from '../fixtures/base';
+
+test('dashboard reads use current workspace membership for both loaders', async () => {
+  await withAuthoringDatabase(async (db) => {
+    for (const name of [
+      '0011_add_subscription_table.sql',
+      '0012_add_organization_id_to_subscription.sql',
+      '0016_add_api_usage_table.sql',
+      '0017_add_user_state_table.sql',
+    ]) {
+      await applyAuthoringFixtureMigration(db, name);
+    }
+    await db.batch([
+      db.prepare(`INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES
+        ('primary', 'workspace', 'alice', 'owner', 1),
+        ('secondary', 'foreign', 'alice', 'member', 2)`),
+      db.prepare(`INSERT INTO composer_version (id, composer_id, content, created_by)
+        VALUES ('private-draft', 'foreign-composer', 'Private', 'alice')`),
+    ]);
+
+    const first = await getDashboardData(db, 'alice', null);
+    expect(first?.org.organizationId).toBe('workspace');
+    expect(first?.composer?.content).toBe('<p>Hello</p>');
+    expect(first?.root[1].results).toEqual([{ count: 2 }]);
+
+    const second = await getDashboardData(db, 'alice', 'foreign');
+    expect(second?.org.memberRole).toBe('member');
+    expect(second?.composer?.content).toBe('Private');
+    expect(second?.root[1].results).toEqual([{ count: 1 }]);
+
+    await db.prepare("DELETE FROM member WHERE id = 'secondary'").run();
+    expect(await getDashboardData(db, 'alice', 'foreign')).toBeNull();
+    await db.prepare("DELETE FROM member WHERE id = 'primary'").run();
+    expect(await getDashboardData(db, 'alice', null)).toBeNull();
+  });
+});
 
 test('dashboard previews the latest available composer and prefers its highest published version', async () => {
   await withAuthoringDatabase(async (db) => {

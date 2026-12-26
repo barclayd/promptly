@@ -12,6 +12,11 @@ import {
 import { PaperStack } from '~/components/ui/paper-stack';
 import { PuzzlePieces } from '~/components/ui/puzzle-pieces';
 import { cloudflareContext, orgContext } from '~/context';
+import {
+  type Composer,
+  composerStatement,
+  dashboardContext,
+} from '~/lib/dashboard.server';
 import type { Route } from './+types/dashboard';
 
 // Only four lines are visible. Bound the text before serialising the loader data
@@ -41,30 +46,10 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
 
   const db = context.get(cloudflareContext).env.promptly;
 
-  // Only sort versions for the latest composer that has a preview.
-  const result = await db
-    .prepare(
-      `SELECT c.name, cv.content
-       FROM (
-         SELECT id, name FROM composer
-         WHERE organization_id = ? AND deleted_at IS NULL
-           AND EXISTS (
-             SELECT 1 FROM composer_version
-             WHERE composer_id = composer.id
-             LIMIT 1
-           )
-         ORDER BY updated_at DESC
-         LIMIT 1
-       ) c
-       JOIN composer_version cv ON cv.id = (
-         SELECT id FROM composer_version
-         WHERE composer_id = c.id
-         ORDER BY major DESC, minor DESC, patch DESC
-         LIMIT 1
-       )`,
-    )
-    .bind(org.organizationId)
-    .first<{ name: string; content: string | null }>();
+  const dashboard = context.get(dashboardContext);
+  const result = dashboard
+    ? dashboard.composer
+    : await composerStatement(db, org.organizationId).first<Composer>();
 
   return {
     latestComposer: result

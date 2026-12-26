@@ -5,6 +5,7 @@ import {
   orgContext,
   sessionContext,
 } from '~/context';
+import { dashboardContext, getDashboardData } from '~/lib/dashboard.server';
 import { isMarketingPath } from '~/lib/marketing';
 import { getActiveOrganization } from '~/lib/org.server';
 
@@ -41,11 +42,26 @@ export const orgMiddleware: MiddlewareFunction<Response> = async ({
 
   // The session selects a preferred workspace. Current membership determines access.
   const activeId = session.session.activeOrganizationId ?? null;
-  const org = await getActiveOrganization(
-    context.get(cloudflareContext).env.promptly,
-    session.user.id,
-    activeId,
-  );
+  const db = context.get(cloudflareContext).env.promptly;
+  if (
+    request.method === 'GET' &&
+    new URL(request.url).pathname === '/dashboard'
+  ) {
+    // On a revoked preference or a failed batch, use the ordinary path below.
+    // It handles workspace fallback and keeps root read errors non-fatal.
+    const dashboard = await getDashboardData(
+      db,
+      session.user.id,
+      activeId,
+    ).catch(() => null);
+    if (dashboard) {
+      context.set(orgContext, dashboard.org);
+      context.set(dashboardContext, dashboard);
+      return;
+    }
+  }
+
+  const org = await getActiveOrganization(db, session.user.id, activeId);
 
   if (activeId && org?.organizationId !== activeId) {
     // Preserve Better Auth's cleanup when the active membership was revoked.
