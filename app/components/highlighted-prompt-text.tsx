@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ShineText } from '~/components/ui/shine-text';
 import { cn } from '~/lib/utils';
 import { containsXml, type Token, tokenize } from '~/lib/xml-tokenizer';
@@ -9,7 +10,7 @@ const XML_TOKEN_STYLES: Partial<Record<Token['type'], string>> = {
   'attr-name': 'text-rose-700/80 dark:text-rose-400/70',
 };
 
-export const HighlightedPromptText = ({
+const PromptText = ({
   text,
   className,
 }: {
@@ -55,3 +56,5 @@ export const HighlightedPromptText = ({
     </span>
   );
 };
+
+export const HighlightedPromptText = memo(PromptText);
