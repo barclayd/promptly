@@ -3,10 +3,13 @@
  * Keep the Pages export separate from the authenticated Worker's assets.
  */
 import assert from 'node:assert/strict';
-import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import Beasties, { type Options } from 'beasties';
 import { marketingOrigin, marketingPaths } from '../app/lib/marketing';
+import { buildPublicStyles, interFaces } from './public-styles';
 
 // Never fetch live Pages HTML (already processed) or Vite's HMR client.
 const source = 'http://localhost:8787';
@@ -33,11 +36,6 @@ const contentCss = new Beasties({
     /&_(?:a|code|h2|p_a|li|ul|ol|pre|p_code|strong|blockquote)\\\]/,
   ],
 });
-
-// Beasties cannot resolve the Inter family through the Tailwind font variable.
-// Keep the homepage's optional font and match app.css on the other pages.
-const fontFace = (display: 'optional' | 'swap') =>
-  `@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:${display};src:url("/fonts/inter-latin.woff2") format("woff2")}`;
 
 // Firefox can skip the local face while Inter loads.
 const guideFontFamily =
@@ -85,7 +83,6 @@ const optimise = async (html: string, path: string) => {
 
   const optimisedHead = head
     .replace('<link ', `${hints}<link `)
-    .replace('<style>', `<style>${fontFace(isHomepage ? 'optional' : 'swap')}`)
     .replace('</style>', `${fallback}</style>`)
     // Defer secondary chunks until hydration.
     .replace(
@@ -93,7 +90,8 @@ const optimise = async (html: string, path: string) => {
       (tag, name) =>
         /^(entry\.client|jsx-runtime|root-|landing-|marketing-|guides-|chunk-)/.test(
           name,
-        )
+        ) ||
+        (isHomepage && /^(framework|react-dom|navigation|tabs)-/.test(name))
           ? tag
           : '',
     );
@@ -130,8 +128,68 @@ const render = async (path: string) => {
   // Pages serves /contact.html at /contact and /contact/index.html at /contact/.
   const filename = path === '/' ? '/index.html' : `${path}.html`;
   await mkdir(dirname(output + filename), { recursive: true });
-  await writeFile(output + filename, await optimise(html, path));
+  const page = await optimise(html, path);
+  await writeFile(output + filename, page);
   console.log(`Rendered ${path}`);
+  return { path, filename, html: page };
+};
+
+const fingerprint = (source: string) =>
+  createHash('sha256').update(source).digest('hex').slice(0, 10);
+
+// React Router embeds a partial manifest in each page and publishes a complete
+// one in assets. Both must refer to the same stylesheet when React hydrates.
+const publicAssets = async (pages: Awaited<ReturnType<typeof render>>[]) => {
+  const font = JSON.parse(
+    execFileSync('uv', ['run', '--script', 'scripts/subset-inter.py', output], {
+      encoding: 'utf8',
+    }),
+  );
+  const css = await buildPublicStyles(
+    pages.map(({ html }) => html),
+    font,
+  );
+  const cssUrl = `/assets/root-${fingerprint(css)}.css`;
+  await writeFile(output + cssUrl, css, { flag: 'wx' });
+
+  const manifestUrl = pages[0].html.match(/\/assets\/manifest-[\w-]+\.js/)?.[0];
+  assert(manifestUrl, 'Missing React Router manifest URL');
+  const original = await readFile(output + manifestUrl, 'utf8');
+  const payload = original.match(
+    /^window\.__reactRouterManifest\s*=\s*(\{.*\});\s*$/s,
+  )?.[1];
+  assert(payload, 'Unexpected React Router manifest format');
+  const { entry, routes, version } = JSON.parse(payload);
+  const [rootCss] = routes.root.css;
+  assert.match(rootCss, /^\/assets\/root-[\w-]+\.css$/);
+  routes.root.css[0] = cssUrl;
+
+  // Match React Router's fingerprint inputs, excluding its self-referential
+  // URL and version. Never overwrite a file that may already be cached.
+  const publicVersion = fingerprint(JSON.stringify({ entry, routes }));
+  const publicUrl = `/assets/manifest-${publicVersion}.js`;
+  const updateReferences = (source: string) => {
+    assert(
+      source.includes(rootCss) && source.includes(manifestUrl),
+      'Mismatched client build',
+    );
+    return source
+      .replaceAll(rootCss, cssUrl)
+      .replaceAll(manifestUrl, publicUrl)
+      .replaceAll(`"${version}"`, `"${publicVersion}"`);
+  };
+  await writeFile(output + publicUrl, updateReferences(original), {
+    flag: 'wx',
+  });
+
+  for (const { path, filename, html } of pages) {
+    // Beasties cannot resolve Inter through Tailwind's font variable.
+    const faces = interFaces(font, path === '/' ? 'optional' : 'swap');
+    await writeFile(
+      output + filename,
+      updateReferences(html).replace('<style>', `<style>${faces}`),
+    );
+  }
 };
 
 // Do not publish old HTML, stale asset hashes or any local Wrangler state.
@@ -143,7 +201,9 @@ for (const name of ['_headers', 'favicon.ico', '404.html']) {
   await cp(`landing-pages/${name}`, `${output}/${name}`);
 }
 
-for (const path of marketingPaths) await render(path);
+const pages = [];
+for (const path of marketingPaths) pages.push(await render(path));
+await publicAssets(pages);
 
 const urls = marketingPaths.map(
   (path) => `  <url><loc>${marketingOrigin}${path}</loc></url>`,
