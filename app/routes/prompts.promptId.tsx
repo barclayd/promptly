@@ -20,12 +20,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Separator } from '~/components/ui/separator';
 import type { Version } from '~/components/versions-table';
-import {
-  authContext,
-  cloudflareContext,
-  orgContext,
-  sessionContext,
-} from '~/context';
+import { cloudflareContext, orgContext } from '~/context';
 import { useBrowserAuthoring } from '~/hooks/use-browser-authoring';
 import {
   type CursorPosition,
@@ -49,15 +44,6 @@ type PromptDetailContext = {
   triggerTest: () => void;
 };
 
-type OrgMember = {
-  userId: string;
-  role: 'member' | 'admin' | 'owner';
-};
-
-type FullOrganization = {
-  members?: OrgMember[];
-};
-
 // biome-ignore lint/correctness/noEmptyPattern: react router default
 export const meta = ({}: Route.MetaArgs) => {
   return [
@@ -79,21 +65,7 @@ export const loader = async ({
     throw new Response('Unauthorized', { status: 403 });
   }
 
-  const auth = context.get(authContext);
-  const session = context.get(sessionContext);
-  let isOwner = false;
-  if (session?.user) {
-    const orgResponse = await auth.api.getFullOrganization({
-      query: { organizationId: org.organizationId },
-      headers: request.headers,
-      asResponse: true,
-    });
-    const fullOrg = (await orgResponse.json()) as FullOrganization | null;
-    const currentUserMember = fullOrg?.members?.find(
-      (m) => m.userId === session.user.id,
-    );
-    isOwner = currentUserMember?.role === 'owner';
-  }
+  const isOwner = org.memberRole === 'owner';
 
   const { promptId } = params;
   const db = context.get(cloudflareContext).env.promptly;
