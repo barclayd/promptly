@@ -17,7 +17,7 @@ import {
 } from '~/components/ui/resizable';
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar';
 import type { Version } from '~/components/versions-table';
-import { useBrowserAuthoringState } from '~/hooks/use-browser-authoring';
+import { useAuthoringReadOnly } from '~/hooks/use-browser-authoring';
 import { useIsMobile } from '~/hooks/use-mobile';
 import type { BrowserAuthoringDocument } from '~/lib/authoring/browser-types';
 import type { SchemaField } from '~/lib/schema-types';
@@ -78,14 +78,10 @@ export default function PromptDetailLayout() {
   const isViewingOldVersion = promptDetailData?.isViewingOldVersion ?? false;
   const isReadOnlyDueToLimit = promptDetailData?.isReadOnlyDueToLimit ?? false;
   const isOnboardingActive = useOnboardingStore((s) => s.isActive);
-  const authoringState = useBrowserAuthoringState(promptDetailData?.authoring);
+  const authoringReadOnly = useAuthoringReadOnly(promptDetailData?.authoring);
   const isReadonly =
-    Boolean(
-      !authoringState?.attached ||
-        authoringState?.isDeleting ||
-        authoringState?.deleted ||
-        promptDetailData?.versionNotFound,
-    ) ||
+    authoringReadOnly ||
+    Boolean(promptDetailData?.versionNotFound) ||
     isViewingOldVersion ||
     isReadOnlyDueToLimit ||
     isOnboardingActive;

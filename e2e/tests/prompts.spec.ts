@@ -305,6 +305,13 @@ test('can publish a version and view it in read-only mode', async ({
   // Verify textarea is disabled when viewing old version
   await expect(textarea).toBeDisabled();
 
+  const schemaBuilder = authenticatedPage.getByRole('button', {
+    name: 'Schema Builder',
+  });
+  const addField = authenticatedPage.getByRole('button', { name: 'Add Field' });
+  await schemaBuilder.click();
+  await expect(addField).toBeDisabled();
+
   // Click "Back to latest" to return to draft
   const backButton = authenticatedPage.getByRole('button', {
     name: /back to latest/i,
@@ -314,6 +321,10 @@ test('can publish a version and view it in read-only mode', async ({
   // Verify we're back to the draft (no version param, textarea enabled)
   await expect(authenticatedPage).toHaveURL(/\/prompts\/[a-zA-Z0-9_-]+$/);
   await expect(textarea).toBeEnabled();
+  if ((await schemaBuilder.getAttribute('aria-expanded')) !== 'true') {
+    await schemaBuilder.click();
+  }
+  await expect(addField).toBeEnabled();
 });
 
 test('publish dialog keeps focus on minor/patch fields while typing', async ({
