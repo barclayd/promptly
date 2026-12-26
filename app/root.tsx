@@ -16,6 +16,7 @@ import {
 } from 'remix-themes';
 import { cloudflareContext, orgContext, sessionContext } from '~/context';
 import { parseCookie } from '~/lib/cookies';
+import { dashboardContext, rootStatements } from '~/lib/dashboard.server';
 import { authMiddleware } from '~/middleware/auth';
 import { orgMiddleware } from '~/middleware/org';
 import { themeSessionResolver } from '~/sessions.server';
@@ -54,49 +55,17 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
     const db = context.get(cloudflareContext).env.promptly;
     const userId = session?.user?.id;
 
-    const now = new Date();
-    const period = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-
-    // Single D1 batch: all queries in one round-trip
-    const statements = [
-      db
-        .prepare(
-          'SELECT id, plan, status, trial_end, period_end, cancel_at_period_end FROM subscription WHERE organization_id = ? LIMIT 1',
-        )
-        .bind(organizationId),
-      db
-        .prepare(
-          'SELECT role FROM member WHERE user_id = ? AND organization_id = ? LIMIT 1',
-        )
-        .bind(userId ?? '', organizationId),
-      db
-        .prepare(
-          'SELECT COUNT(*) as count FROM prompt WHERE organization_id = ? AND deleted_at IS NULL',
-        )
-        .bind(organizationId),
-      db
-        .prepare(
-          'SELECT COUNT(*) as count FROM member WHERE organization_id = ?',
-        )
-        .bind(organizationId),
-      db
-        .prepare(
-          'SELECT count FROM api_usage WHERE organization_id = ? AND period = ?',
-        )
-        .bind(organizationId, period),
-      db
-        .prepare(
-          'SELECT enabled_models FROM llm_api_key WHERE organization_id = ?',
-        )
-        .bind(organizationId),
-      db
-        .prepare(
-          "SELECT key, value FROM user_state WHERE user_id = ? AND key != 'signup-source'",
-        )
-        .bind(userId ?? ''),
-    ];
-
-    const batchResults = await db.batch(statements);
+    const dashboard = context.get(dashboardContext);
+    const [plan, prompts, members, usage, models, state, role] =
+      dashboard?.root ??
+      (await db.batch([
+        ...rootStatements(db, userId ?? '', organizationId),
+        db
+          .prepare(
+            'SELECT role FROM member WHERE user_id = ? AND organization_id = ? LIMIT 1',
+          )
+          .bind(userId ?? '', organizationId),
+      ]));
 
     // Process subscription
     const PLAN_LIMITS = {
@@ -115,7 +84,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
       periodEnd: null,
     };
 
-    const subRow = batchResults[0].results[0] as
+    const subRow = plan.results[0] as
       | {
           id: string;
           plan: string;
@@ -170,21 +139,23 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
     }
 
     // Process member role
-    const roleRow = batchResults[1].results[0] as { role: string } | undefined;
+    const roleRow = dashboard
+      ? { role: org.memberRole }
+      : (role.results[0] as { role: string } | undefined);
     memberRole =
       userId && roleRow ? (roleRow.role as 'owner' | 'admin' | 'member') : null;
 
     // Process resource counts
     const promptCount =
-      (batchResults[2].results[0] as { count: number } | undefined)?.count ?? 0;
+      (prompts.results[0] as { count: number } | undefined)?.count ?? 0;
     const memberCount =
-      (batchResults[3].results[0] as { count: number } | undefined)?.count ?? 0;
+      (members.results[0] as { count: number } | undefined)?.count ?? 0;
     const apiCallCount =
-      (batchResults[4].results[0] as { count: number } | undefined)?.count ?? 0;
+      (usage.results[0] as { count: number } | undefined)?.count ?? 0;
     resourceCounts = { promptCount, memberCount, apiCallCount };
 
     // Process enabled models
-    const modelRows = batchResults[5].results as
+    const modelRows = models.results as
       | { enabled_models: string }[]
       | undefined;
     if (modelRows) {
@@ -199,7 +170,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
     }
 
     // Process user state
-    const userStateRows = batchResults[6].results as
+    const userStateRows = state.results as
       | { key: string; value: string }[]
       | undefined;
     if (userStateRows) {
