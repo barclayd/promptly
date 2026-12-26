@@ -60,9 +60,14 @@ const checkGuideFontSwap = async (desktop: Page) => {
     await gate.promise;
     await route.fallback();
   });
-  const example = desktop.locator('#read-the-version + div pre').first();
-  const top = () => example.evaluate((el) => el.getBoundingClientRect().top);
-  let before: number;
+  const top = (selector: string) =>
+    desktop
+      .locator(selector)
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().top);
+  const positions = () =>
+    Promise.all([top('#read-the-version + div pre'), top('article aside > p')]);
+  let before: [number, number];
   try {
     await Promise.all([
       desktop.waitForRequest(font),
@@ -80,7 +85,7 @@ const checkGuideFontSwap = async (desktop: Page) => {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    before = await top();
+    before = await positions();
   } finally {
     gate.resolve();
   }
@@ -94,11 +99,13 @@ const checkGuideFontSwap = async (desktop: Page) => {
     )
       throw new Error('Inter did not load');
   });
-  const after = await top();
-  assert(
-    Math.abs(after - before) <= 1,
-    `Inter moved the first code example from ${before}px to ${after}px`,
-  );
+  const after = await positions();
+  for (const [index, label] of ['first code example', 'byline'].entries()) {
+    assert(
+      Math.abs(after[index] - before[index]) <= 1,
+      `Inter moved the ${label} from ${before[index]}px to ${after[index]}px`,
+    );
+  }
 };
 
 const get = async (path: string, status = 200) => {
