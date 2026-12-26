@@ -4,6 +4,30 @@ import { reactRouter } from '@react-router/dev/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
+// Rolldown includes static dependencies in the first matching group.
+// Keep shared primitives ahead of the forms and authenticated sidebar.
+const startupGroups = [
+  {
+    name: 'framework',
+    test: /\/node_modules\/(react|react-dom|react-router|remix-themes|@radix-ui\/react-primitive)\/|\/app\/components\/ui\/button\.tsx$/,
+  },
+  {
+    name: 'tabler',
+    test: /\/node_modules\/@tabler\/icons-react\//,
+    minShareCount: 2,
+  },
+  { name: 'tabs', test: /\/app\/components\/ui\/(tabs|badge)\.tsx$/ },
+  {
+    name: 'forms',
+    test: /\/app\/components\/ui\/(input|label|separator|sonner|field|card)\.tsx$/,
+  },
+  { name: 'lucide', test: /\/node_modules\/lucide-react\//, minShareCount: 2 },
+  {
+    name: 'sidebar',
+    test: /\/app\/components\/(sidebar-left|site-header)\.tsx$/,
+  },
+];
+
 export default defineConfig(() => ({
   plugins: [
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
@@ -22,6 +46,19 @@ export default defineConfig(() => ({
       ),
     },
     tsconfigPaths: true,
+  },
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: startupGroups,
+            },
+          },
+        },
+      },
+    },
   },
   ssr: {
     noExternal: ['nextstepjs'],
