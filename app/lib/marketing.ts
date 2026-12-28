@@ -29,6 +29,11 @@ export const isMarketingPath = (path: string): path is MarketingPath =>
 export const marketingOrigin = 'https://promptlycms.com';
 export const sdkExampleUrl =
   'https://github.com/barclayd/promptly-package/tree/main/docs/examples';
+export const cmsDraftingGuideUrl =
+  'https://docs.promptlycms.com/guides/embedded-cms-drafting/';
+export const draftingExampleUrl = `${cmsDraftingGuideUrl}#try-the-editor`;
+export const composerExampleUrl =
+  'https://docs.promptlycms.com/guides/fetching-composers/#run-the-email-example';
 
 export const marketingMeta = ({
   title,

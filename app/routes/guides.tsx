@@ -9,6 +9,8 @@ import { FooterSection } from '~/components/landing/footer-section';
 import { Navigation } from '~/components/landing/navigation';
 import { Button } from '~/components/ui/button';
 import {
+  composerExampleUrl,
+  draftingExampleUrl,
   type GuidePath,
   guidePaths,
   marketingMeta,
@@ -166,6 +168,12 @@ const GuideIndex = () => {
         </h2>
         <div className="border-t">
           <GuideList paths={others} />
+          <p className="mt-7 leading-7 text-slate-700 dark:text-zinc-300 [&_a]:font-medium [&_a]:text-indigo-700 dark:[&_a]:text-indigo-300 [&_a]:underline [&_a]:underline-offset-4">
+            Try the <a href={draftingExampleUrl}>reply editor</a> in your
+            browser or{' '}
+            <a href={composerExampleUrl}>assemble an email in TypeScript</a>{' '}
+            with Bun.
+          </p>
         </div>
       </div>
     </>

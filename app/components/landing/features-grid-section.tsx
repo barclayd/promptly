@@ -1,6 +1,7 @@
 import { IconArrowRight } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { features } from '~/lib/landing-data';
+import { composerExampleUrl } from '~/lib/marketing';
 import { AnimatedWrapper } from './animated-wrapper';
 import { FeatureCard } from './feature-card';
 
@@ -22,6 +23,15 @@ const richDescriptions: Record<string, ReactNode> = {
         REST API
       </a>{' '}
       from any language.
+    </>
+  ),
+  Composers: (
+    <>
+      Build a document from reusable text and prompt outputs.{' '}
+      <a href={composerExampleUrl} className={docsLink}>
+        Preview a two-prompt email
+      </a>
+      .
     </>
   ),
 };
