@@ -19,6 +19,7 @@ import {
   getPresenceDocumentId,
   isTrustedPresenceOrigin,
 } from '~/lib/presence-auth.server';
+import { retryMissingAsset } from './asset-retry';
 
 export { PresenceRoom } from './presence-room';
 
@@ -189,6 +190,11 @@ export default {
     // Reject bot/security probes early to save CPU
     if (PROBE_PATTERNS.some((p) => url.pathname.includes(p))) {
       return new Response('Not Found', { status: 404 });
+    }
+
+    if (url.pathname.startsWith('/assets/')) {
+      const response = await retryMissingAsset(request.method, url);
+      if (response) return response;
     }
 
     if (isMcpProtocolPath(url.pathname)) {
