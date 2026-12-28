@@ -3,7 +3,50 @@ import { renderToReadableStream } from 'react-dom/server';
 import type { EntryContext, RouterContextProvider } from 'react-router';
 import { ServerRouter } from 'react-router';
 import { dashboardTimingContext } from '~/lib/dashboard-timing.server';
+import { getRedirectTarget } from '~/lib/redirect';
 import appStyles from './app.css?inline';
+
+const withLoginRoutes = (
+  request: Request,
+  context: EntryContext,
+): EntryContext => {
+  const { manifest, staticHandlerContext, routeDiscovery } = context;
+  if (
+    routeDiscovery.mode !== 'lazy' ||
+    !staticHandlerContext.matches.some(
+      ({ route }) => route.id === 'routes/auth/login',
+    )
+  ) {
+    return context;
+  }
+
+  const { searchParams } = new URL(request.url);
+  const mode = searchParams.get('mode');
+  if (
+    mode === 'forgot' ||
+    mode === 'reset' ||
+    getRedirectTarget(searchParams.get('redirectTo')) !== '/dashboard'
+  ) {
+    return context;
+  }
+
+  // React Router spreads the manifest into a partial copy for <Scripts>.
+  // Add just the missing dashboard metadata when that copy is serialised.
+  // A deploy can change /__manifest between displaying and submitting login.
+  const loginManifest = {
+    ...manifest,
+    toJSON(this: EntryContext['manifest']) {
+      const routes = { ...this.routes };
+      let route = manifest.routes['routes/dashboard'];
+      while (route && !routes[route.id]) {
+        routes[route.id] = route;
+        route = route.parentId ? manifest.routes[route.parentId] : undefined;
+      }
+      return { ...this, routes };
+    },
+  };
+  return { ...context, manifest: loginManifest };
+};
 
 const withDashboardStyles = (
   request: Request,
@@ -59,7 +102,10 @@ export default async function handleRequest(
   timing?.mark('renderMs');
   const body = await renderToReadableStream(
     <ServerRouter
-      context={withDashboardStyles(request, routerContext)}
+      context={withLoginRoutes(
+        request,
+        withDashboardStyles(request, routerContext),
+      )}
       url={request.url}
     />,
     {
