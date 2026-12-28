@@ -1,5 +1,6 @@
 import {
   data,
+  Link,
   redirect,
   useFetcher,
   useLocation,
@@ -122,6 +123,13 @@ const Login = () => {
           />
         ) : (
           <>
+            {/* Include the default destination in React Router's initial route
+                discovery without fetching dashboard data before sign-in. */}
+            {getRedirectTarget(redirectTo) === '/dashboard' && (
+              <Link to="/dashboard" hidden discover="render" prefetch="none">
+                Dashboard
+              </Link>
+            )}
             {state?.passwordUpdated && (
               <p role="status" className="mb-4 text-center text-sm">
                 Password updated. Sign in with your new password.
