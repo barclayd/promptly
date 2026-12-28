@@ -3,6 +3,29 @@ import { guidePaths, sdkExampleUrl } from '../../app/lib/marketing';
 
 test.use({ javaScriptEnabled: false });
 
+test('readers can reach the drafting and composer examples without JavaScript', async ({
+  page,
+}) => {
+  const tutorial = 'https://docs.promptlycms.com/guides/embedded-cms-drafting/';
+  const editor = `${tutorial}#try-the-editor`;
+  const composer =
+    'https://docs.promptlycms.com/guides/fetching-composers/#run-the-email-example';
+  const links = {
+    '/#example': [editor, composer],
+    '/guides': [editor, composer],
+    '/guides/non-developers-edit-prompts': [editor],
+    '/guides/move-prompts-out-of-code': [composer],
+    '/guides/prompt-cms-vs-git': [tutorial],
+  };
+
+  for (const [path, targets] of Object.entries(links)) {
+    await page.goto(path);
+    for (const href of targets) {
+      await expect(page.locator(`main a[href="${href}"]`)).toBeVisible();
+    }
+  }
+});
+
 test('readers can find a guide and compare replies without signing in', async ({
   page,
 }) => {
