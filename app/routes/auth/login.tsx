@@ -93,9 +93,9 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
   }
 };
 
-// Overlap the largest public chunk with the password POST. Wait for the
-// redirect before hinting the other imports. React Router owns all data loads.
-const DashboardImports = ({ sidebarOnly }: { sidebarOnly: boolean }) => {
+// Start the public imports before the login response adds session cookies
+// to each request. React Router still loads the route modules and data.
+const DashboardImports = () => {
   const framework = useContext(UNSAFE_FrameworkContext);
   if (!framework) return null;
 
@@ -104,10 +104,7 @@ const DashboardImports = ({ sidebarOnly }: { sidebarOnly: boolean }) => {
   let route = routes['routes/dashboard'];
   while (route && !framework.routeModules[route.id]) {
     for (const href of route.imports ?? []) {
-      // The sidebar group is named in vite.config.ts.
-      if (!sidebarOnly || /^\/assets\/sidebar-[\w-]+\.js$/.test(href)) {
-        imports.add(href);
-      }
+      imports.add(href);
     }
     route = route.parentId ? routes[route.parentId] : undefined;
   }
@@ -152,9 +149,7 @@ const Login = () => {
                 Dashboard
               </Link>
             )}
-            {(submitting || openingDashboard) && (
-              <DashboardImports sidebarOnly={submitting} />
-            )}
+            {(submitting || openingDashboard) && <DashboardImports />}
             {state?.passwordUpdated && (
               <p role="status" className="mb-4 text-center text-sm">
                 Password updated. Sign in with your new password.

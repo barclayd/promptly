@@ -94,15 +94,18 @@ test('default login opens the dashboard without reloading across a deploy', asyn
   expect(requested.filter((url) => url === '/dashboard.data')).toHaveLength(1);
 });
 
-test('login only hints the sidebar while waiting for a password response', async ({
+test('login preloads dashboard imports but waits for authentication to load the route and data', async ({
   page,
 }) => {
   // The dev server has no production chunks. Supply their names in the manifest.
   const sidebar = '/assets/sidebar-abcdefgh.js';
-  const other = '/assets/tabs-abcdefgh.js';
-  await page.route(`**${sidebar}`, (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: 'export {}' }),
-  );
+  const tabs = '/assets/tabs-abcdefgh.js';
+  const dashboard = '/assets/dashboard-abcdefgh.js';
+  for (const asset of [sidebar, tabs, dashboard]) {
+    await page.route(`**${asset}`, (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: 'export {}' }),
+    );
+  }
   const gate = Promise.withResolvers<void>();
   await page.route('**/login.data*', async (route) => {
     await gate.promise;
@@ -111,7 +114,7 @@ test('login only hints the sidebar while waiting for a password response', async
   const requested: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if ([sidebar, other, '/dashboard.data'].includes(path))
+    if ([sidebar, tabs, dashboard, '/dashboard.data'].includes(path))
       requested.push(path);
   });
   await Promise.all([
@@ -121,28 +124,31 @@ test('login only hints the sidebar while waiting for a password response', async
     page.goto(ROUTES.login),
   ]);
   await page.evaluate(
-    (imports) => {
+    ({ sidebar, tabs, dashboard }) => {
       const manifest = (
         window as Window & { __reactRouterManifest?: EntryContext['manifest'] }
       ).__reactRouterManifest;
       const providers =
         manifest?.routes['routes/layouts/authenticated-providers'];
-      if (!providers) throw new Error('Missing dashboard layout');
-      providers.imports = imports;
+      const route = manifest?.routes['routes/dashboard'];
+      if (!providers || !route) throw new Error('Missing dashboard routes');
+      providers.imports = [sidebar, tabs];
+      route.imports = [tabs];
+      route.module = dashboard;
     },
-    [sidebar, other],
+    { sidebar, tabs, dashboard },
   );
   await page.locator('#email').fill(TEST_USER.email);
   await page.locator('#password').fill(TEST_USER.password);
   expect(requested).toEqual([]);
   try {
     await page.getByRole('button', { name: 'Login', exact: true }).click();
-    await expect.poll(() => requested).toEqual([sidebar]);
+    await expect.poll(() => requested.toSorted()).toEqual([sidebar, tabs]);
   } finally {
     gate.resolve();
   }
   await expect(page.getByRole('alert')).toContainText('Check your connection');
-  expect(requested).toEqual([sidebar]);
+  expect(requested.toSorted()).toEqual([sidebar, tabs]);
 });
 
 test('sign up link preserves redirectTo param', async ({ page }) => {
