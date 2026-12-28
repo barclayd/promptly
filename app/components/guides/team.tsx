@@ -1,4 +1,4 @@
-import { sdkExampleUrl } from '~/lib/marketing';
+import { draftingExampleUrl, sdkExampleUrl } from '~/lib/marketing';
 
 export const versionControl = [
   {
@@ -205,6 +205,13 @@ export const teamEditing = [
           If the second reply asks again, change “Ask for the order number” to
           “If the customer hasn’t supplied an order number, ask for it”. Run all
           three cases again. Keep the replies for your reviewer.
+        </p>
+        <p>
+          <a href={draftingExampleUrl}>
+            Compare two sample replies in the editor
+          </a>
+          . Switch tickets to see when the assistant should ask for an order
+          number. The demo uses fixed replies.
         </p>
       </>
     ),

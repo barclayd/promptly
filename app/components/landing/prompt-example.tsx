@@ -3,7 +3,7 @@ import {
   IconGitBranch,
   IconMessage,
 } from '@tabler/icons-react';
-import { sdkExampleUrl } from '~/lib/marketing';
+import { draftingExampleUrl, sdkExampleUrl } from '~/lib/marketing';
 
 const linkClass =
   'font-medium text-indigo-700 dark:text-indigo-300 underline underline-offset-4 hover:decoration-2';
@@ -134,7 +134,11 @@ export const PromptExample = () => (
           </fieldset>
           <p className="text-xs text-muted-foreground">
             The local example disables caching with{' '}
-            <code>Cache-Control: no-store</code>. Replies are illustrative.
+            <code>Cache-Control: no-store</code>.{' '}
+            <a className={linkClass} href={draftingExampleUrl}>
+              Draft a sample reply
+            </a>
+            .
           </p>
         </div>
       </figure>
