@@ -6,6 +6,7 @@ import { D1Dialect } from 'kysely-d1';
 import type { RouterContextProvider } from 'react-router';
 import { cloudflareContext } from '~/context';
 import { trialStripe } from '~/plugins/trial-stripe';
+import { getActiveOrganization } from './org.server';
 import { hashPassword, verifyPassword } from './password.server';
 import { isValidRedirectPath } from './redirect';
 
@@ -51,6 +52,7 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
   const baseURL = ctx.get(cloudflareContext).env.BETTER_AUTH_URL;
   const resendApiKey = ctx.get(cloudflareContext).env.RESEND_API_KEY;
 
+  const db = ctx.get(cloudflareContext).env.promptly;
   const kvCache = ctx.get(cloudflareContext).env.AUTH_CACHE;
 
   return betterAuth({
@@ -80,6 +82,22 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
           expirationTtl: Math.max(ttl, 60),
         });
         return next;
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session, endpoint) => {
+            // Only the password form calls signInEmail internally. Leave the
+            // public API, sign-up and OAuth session flows unchanged.
+            if (endpoint?.path !== '/sign-in/email' || endpoint.request) return;
+            const org = await getActiveOrganization(db, session.userId, null);
+            if (!org) return;
+            return {
+              data: { ...session, activeOrganizationId: org.organizationId },
+            };
+          },
+        },
       },
     },
     session: {
@@ -129,7 +147,7 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
     database: {
       db: new Kysely<Database>({
         dialect: new D1Dialect({
-          database: ctx.get(cloudflareContext).env.promptly,
+          database: db,
         }),
         plugins: [new CamelCasePlugin()],
       }),

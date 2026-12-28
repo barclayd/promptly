@@ -11,10 +11,7 @@ import { LoginForm } from '~/components/login-form';
 import { PasswordRecovery } from '~/components/password-recovery';
 import { sessionContext } from '~/context';
 import { getAuth } from '~/lib/auth.server';
-import {
-  forwardAuthCookies,
-  toRequestCookieHeader,
-} from '~/lib/auth-cookies.server';
+import { forwardAuthCookies } from '~/lib/auth-cookies.server';
 import {
   authFormError,
   submitAuthForm,
@@ -82,20 +79,9 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
       );
     if (!response.ok && response.status < 500)
       return authFormError('Invalid email or password.', 400);
-    const cookieHeader = toRequestCookieHeader(response);
-    if (!response.ok || !cookieHeader)
+    if (!response.ok || !response.headers.getSetCookie().length)
       return authFormError('Sign-in is unavailable. Please try again.');
 
-    const orgsResponse = await auth.api.listOrganizations({
-      headers: { Cookie: cookieHeader },
-    });
-
-    if (orgsResponse && orgsResponse.length > 0) {
-      await auth.api.setActiveOrganization({
-        body: { organizationId: orgsResponse[0].id },
-        headers: { Cookie: cookieHeader },
-      });
-    }
     return redirect(target, {
       headers: forwardAuthCookies(response),
     });

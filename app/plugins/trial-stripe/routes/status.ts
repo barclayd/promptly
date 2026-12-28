@@ -1,7 +1,7 @@
 import { createAuthEndpoint } from '@better-auth/core/api';
 import { sessionMiddleware } from 'better-auth/api';
 import type { TrialStripePluginOptions } from '../types';
-import { findSubscription } from '../utils';
+import { findMember, findSubscription } from '../utils';
 
 export const statusEndpoint = (options: TrialStripePluginOptions) =>
   createAuthEndpoint(
@@ -21,11 +21,14 @@ export const statusEndpoint = (options: TrialStripePluginOptions) =>
       },
     },
     async (ctx) => {
-      const activeOrgId =
-        ctx.context.session.session.activeOrganizationId ?? null;
-
-      const subscription = await findSubscription(ctx.context.adapter, {
-        organizationId: activeOrgId,
+      // A cached workspace preference can outlive the membership.
+      const { adapter, session } = ctx.context;
+      const member = await findMember(adapter, {
+        userId: session.user.id,
+        organizationId: session.session.activeOrganizationId,
+      });
+      const subscription = await findSubscription(adapter, {
+        organizationId: member?.organizationId,
       });
 
       if (!subscription) {
