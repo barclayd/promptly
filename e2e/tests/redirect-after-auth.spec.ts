@@ -1,3 +1,4 @@
+import type { EntryContext } from 'react-router';
 import { expect, test } from '../fixtures/base';
 import { ROUTES, TEST_USER } from '../helpers/test-data';
 
@@ -42,17 +43,29 @@ test('login redirects to original URL instead of dashboard', async ({
   await expect(page).toHaveURL(ROUTES.settings);
 });
 
-test('login without redirectTo param goes to dashboard', async ({ page }) => {
-  const requested: string[] = [];
-  page.on('request', (request) =>
-    requested.push(new URL(request.url()).pathname),
+test('default login opens the dashboard without reloading across a deploy', async ({
+  page,
+}) => {
+  await page.route('**/__manifest*', (route) =>
+    route.fulfill({
+      status: 204,
+      headers: { 'X-Remix-Reload-Document': 'true' },
+    }),
   );
+  const requested: string[] = [];
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    requested.push(path);
+    if (request.method() === 'POST') posts.push(path);
+  });
   const [discovery] = await Promise.all([
     page.waitForResponse(
       (response) => new URL(response.url()).pathname === '/__manifest',
     ),
     page.goto(ROUTES.login),
   ]);
+  expect(discovery.status()).toBe(204);
   const paths = new URL(discovery.url()).searchParams.get('paths')?.split(',');
   expect(paths).toContain(ROUTES.dashboard);
   expect(requested).not.toContain('/dashboard.data');
@@ -73,21 +86,20 @@ test('login without redirectTo param goes to dashboard', async ({ page }) => {
   // Should redirect to dashboard (default)
   await page.waitForURL(/\/dashboard/, { timeout: 30000 });
   await expect(page).toHaveURL(ROUTES.dashboard);
+  await expect(
+    page.getByRole('button', { name: 'Toggle sidebar' }),
+  ).toBeVisible();
+  expect(posts).toEqual(['/login.data']);
+  expect(requested).not.toContain(ROUTES.dashboard);
   expect(requested.filter((url) => url === '/dashboard.data')).toHaveLength(1);
 });
 
 test('login only hints the sidebar while waiting for a password response', async ({
   page,
 }) => {
-  // The dev server has no production chunks. Supply their names at discovery.
+  // The dev server has no production chunks. Supply their names in the manifest.
   const sidebar = '/assets/sidebar-abcdefgh.js';
   const other = '/assets/tabs-abcdefgh.js';
-  await page.route('**/__manifest*', async (route) => {
-    const response = await route.fetch();
-    const routes = await response.json();
-    routes['routes/layouts/authenticated-providers'].imports = [sidebar, other];
-    await route.fulfill({ response, json: routes });
-  });
   await page.route(`**${sidebar}`, (route) =>
     route.fulfill({ contentType: 'text/javascript', body: 'export {}' }),
   );
@@ -108,6 +120,18 @@ test('login only hints the sidebar while waiting for a password response', async
     ),
     page.goto(ROUTES.login),
   ]);
+  await page.evaluate(
+    (imports) => {
+      const manifest = (
+        window as Window & { __reactRouterManifest?: EntryContext['manifest'] }
+      ).__reactRouterManifest;
+      const providers =
+        manifest?.routes['routes/layouts/authenticated-providers'];
+      if (!providers) throw new Error('Missing dashboard layout');
+      providers.imports = imports;
+    },
+    [sidebar, other],
+  );
   await page.locator('#email').fill(TEST_USER.email);
   await page.locator('#password').fill(TEST_USER.password);
   expect(requested).toEqual([]);
