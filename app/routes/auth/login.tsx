@@ -1,9 +1,12 @@
+import { useContext } from 'react';
 import {
   data,
   Link,
   redirect,
+  UNSAFE_FrameworkContext,
   useFetcher,
   useLocation,
+  useNavigation,
   useSearchParams,
 } from 'react-router';
 import { z } from 'zod';
@@ -104,8 +107,27 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
   }
 };
 
+// React Router starts the route modules and data on redirect. Start their
+// static imports at the same time, without prefetching another data request.
+const DashboardImports = () => {
+  const framework = useContext(UNSAFE_FrameworkContext);
+  if (!framework) return null;
+
+  const { routes } = framework.manifest;
+  const imports = new Set<string>();
+  let route = routes['routes/dashboard'];
+  while (route && !framework.routeModules[route.id]) {
+    for (const href of route.imports ?? []) imports.add(href);
+    route = route.parentId ? routes[route.parentId] : undefined;
+  }
+  return Array.from(imports, (href) => (
+    <link key={href} rel="modulepreload" href={href} />
+  ));
+};
+
 const Login = () => {
   const fetcher = useFetcher();
+  const navigation = useNavigation();
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode');
   const { state } = useLocation();
@@ -130,6 +152,10 @@ const Login = () => {
                 Dashboard
               </Link>
             )}
+            {fetcher.state === 'loading' &&
+              navigation.location?.pathname === '/dashboard' && (
+                <DashboardImports />
+              )}
             {state?.passwordUpdated && (
               <p role="status" className="mb-4 text-center text-sm">
                 Password updated. Sign in with your new password.

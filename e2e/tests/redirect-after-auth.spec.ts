@@ -73,6 +73,7 @@ test('login without redirectTo param goes to dashboard', async ({ page }) => {
   // Should redirect to dashboard (default)
   await page.waitForURL(/\/dashboard/, { timeout: 30000 });
   await expect(page).toHaveURL(ROUTES.dashboard);
+  expect(requested.filter((url) => url === '/dashboard.data')).toHaveLength(1);
 });
 
 test('sign up link preserves redirectTo param', async ({ page }) => {
