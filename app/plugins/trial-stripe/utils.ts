@@ -32,31 +32,35 @@ interface MemberRecord {
   role: string;
 }
 
-/**
- * Verify the current user is an owner or admin of the active organization.
- * Throws FORBIDDEN if not. Used for billing-mutating endpoints.
- */
-export const requireOrgAdmin = async (
-  adapter: Adapter,
-  {
-    userId,
-    organizationId,
-  }: { userId: string; organizationId: string | null | undefined },
-) => {
-  if (!organizationId) {
-    throw new APIError('FORBIDDEN', {
-      message: ERROR_CODES.FORBIDDEN.message,
-    });
-  }
+interface Membership {
+  userId: string;
+  organizationId: string | null | undefined;
+}
 
-  const member = await adapter.findOne<MemberRecord>({
+export const findMember = async (
+  adapter: Adapter,
+  { userId, organizationId }: Membership,
+) => {
+  if (!organizationId) return null;
+
+  return adapter.findOne<MemberRecord>({
     model: 'member',
     where: [
       { field: 'userId', value: userId },
       { field: 'organizationId', value: organizationId },
     ],
   });
+};
 
+/**
+ * Verify the current user is an owner or admin of the active organization.
+ * Throws FORBIDDEN if not. Used for billing-mutating endpoints.
+ */
+export const requireOrgAdmin = async (
+  adapter: Adapter,
+  membership: Membership,
+) => {
+  const member = await findMember(adapter, membership);
   if (!member || !['owner', 'admin'].includes(member.role)) {
     throw new APIError('FORBIDDEN', {
       message: ERROR_CODES.FORBIDDEN.message,
