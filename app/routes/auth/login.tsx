@@ -93,9 +93,9 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
   }
 };
 
-// React Router starts the route modules and data on redirect. Start their
-// static imports at the same time, without prefetching another data request.
-const DashboardImports = () => {
+// Overlap the largest public chunk with the password POST. Wait for the
+// redirect before hinting the other imports. React Router owns all data loads.
+const DashboardImports = ({ sidebarOnly }: { sidebarOnly: boolean }) => {
   const framework = useContext(UNSAFE_FrameworkContext);
   if (!framework) return null;
 
@@ -103,7 +103,12 @@ const DashboardImports = () => {
   const imports = new Set<string>();
   let route = routes['routes/dashboard'];
   while (route && !framework.routeModules[route.id]) {
-    for (const href of route.imports ?? []) imports.add(href);
+    for (const href of route.imports ?? []) {
+      // The sidebar group is named in vite.config.ts.
+      if (!sidebarOnly || /^\/assets\/sidebar-[\w-]+\.js$/.test(href)) {
+        imports.add(href);
+      }
+    }
     route = route.parentId ? routes[route.parentId] : undefined;
   }
   return Array.from(imports, (href) => (
@@ -118,6 +123,15 @@ const Login = () => {
   const mode = searchParams.get('mode');
   const { state } = useLocation();
   const redirectTo = useAuthReturnPath(searchParams.get('redirectTo'));
+  const dashboard = getRedirectTarget(redirectTo) === '/dashboard';
+  const submitting =
+    dashboard &&
+    fetcher.state === 'submitting' &&
+    !(navigator as Navigator & { connection?: { saveData?: boolean } })
+      .connection?.saveData;
+  const openingDashboard =
+    fetcher.state === 'loading' &&
+    navigation.location?.pathname === '/dashboard';
 
   return (
     <div className="bg-muted flex min-h-svh flex-col items-center justify-center p-6 md:p-10">
@@ -133,15 +147,14 @@ const Login = () => {
           <>
             {/* Include the default destination in React Router's initial route
                 discovery without fetching dashboard data before sign-in. */}
-            {getRedirectTarget(redirectTo) === '/dashboard' && (
+            {dashboard && (
               <Link to="/dashboard" hidden discover="render" prefetch="none">
                 Dashboard
               </Link>
             )}
-            {fetcher.state === 'loading' &&
-              navigation.location?.pathname === '/dashboard' && (
-                <DashboardImports />
-              )}
+            {(submitting || openingDashboard) && (
+              <DashboardImports sidebarOnly={submitting} />
+            )}
             {state?.passwordUpdated && (
               <p role="status" className="mb-4 text-center text-sm">
                 Password updated. Sign in with your new password.

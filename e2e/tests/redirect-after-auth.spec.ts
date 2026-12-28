@@ -76,6 +76,51 @@ test('login without redirectTo param goes to dashboard', async ({ page }) => {
   expect(requested.filter((url) => url === '/dashboard.data')).toHaveLength(1);
 });
 
+test('login only hints the sidebar while waiting for a password response', async ({
+  page,
+}) => {
+  // The dev server has no production chunks. Supply their names at discovery.
+  const sidebar = '/assets/sidebar-abcdefgh.js';
+  const other = '/assets/tabs-abcdefgh.js';
+  await page.route('**/__manifest*', async (route) => {
+    const response = await route.fetch();
+    const routes = await response.json();
+    routes['routes/layouts/authenticated-providers'].imports = [sidebar, other];
+    await route.fulfill({ response, json: routes });
+  });
+  await page.route(`**${sidebar}`, (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: 'export {}' }),
+  );
+  const gate = Promise.withResolvers<void>();
+  await page.route('**/login.data*', async (route) => {
+    await gate.promise;
+    await route.abort('failed');
+  });
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if ([sidebar, other, '/dashboard.data'].includes(path))
+      requested.push(path);
+  });
+  await Promise.all([
+    page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/__manifest',
+    ),
+    page.goto(ROUTES.login),
+  ]);
+  await page.locator('#email').fill(TEST_USER.email);
+  await page.locator('#password').fill(TEST_USER.password);
+  expect(requested).toEqual([]);
+  try {
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
+    await expect.poll(() => requested).toEqual([sidebar]);
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.getByRole('alert')).toContainText('Check your connection');
+  expect(requested).toEqual([sidebar]);
+});
+
 test('sign up link preserves redirectTo param', async ({ page }) => {
   await page.goto('/login?redirectTo=%2Fcomposers');
 
