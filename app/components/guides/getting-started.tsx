@@ -1,4 +1,8 @@
-import { sdkExampleUrl } from '~/lib/marketing';
+import {
+  cmsDraftingGuideUrl,
+  composerExampleUrl,
+  sdkExampleUrl,
+} from '~/lib/marketing';
 
 const docs = 'https://docs.promptlycms.com';
 
@@ -110,6 +114,11 @@ const messages = [
           .
         </p>
         <p>
+          Need an email with a fixed heading and sign-off?{' '}
+          <a href={composerExampleUrl}>Run the TypeScript composer example</a>{' '}
+          to assemble two replies without calling a model.
+        </p>
+        <p>
           Still choosing a workflow?{' '}
           <a href="/guides/prompt-cms-vs-git">Compare a prompt CMS with Git</a>.
         </p>
@@ -219,6 +228,12 @@ export const decisionGuide = [
           response. Follow the{' '}
           <a href="/guides/move-prompts-out-of-code">migration guide</a> before
           moving other prompts.
+        </p>
+        <p>
+          See how to{' '}
+          <a href={cmsDraftingGuideUrl}>add a draft button to your CMS</a>. The
+          button and server code stay in Git. Your team can revise the
+          instructions in Promptly.
         </p>
       </>
     ),
