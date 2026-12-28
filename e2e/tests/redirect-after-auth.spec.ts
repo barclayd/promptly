@@ -43,8 +43,20 @@ test('login redirects to original URL instead of dashboard', async ({
 });
 
 test('login without redirectTo param goes to dashboard', async ({ page }) => {
-  // Go directly to login (no redirectTo)
-  await page.goto(ROUTES.login);
+  const requested: string[] = [];
+  page.on('request', (request) =>
+    requested.push(new URL(request.url()).pathname),
+  );
+  const [discovery] = await Promise.all([
+    page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/__manifest',
+    ),
+    page.goto(ROUTES.login),
+  ]);
+  const paths = new URL(discovery.url()).searchParams.get('paths')?.split(',');
+  expect(paths).toContain(ROUTES.dashboard);
+  expect(requested).not.toContain('/dashboard.data');
+  await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveCount(0);
 
   const emailField = page.locator('#email');
   const passwordField = page.locator('#password');
