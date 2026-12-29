@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FetcherWithComponents } from 'react-router';
 import { NavLink } from 'react-router';
 import { toast } from 'sonner';
@@ -72,6 +72,91 @@ const delayDashboardLink = (node: HTMLParagraphElement | null) => {
     node.hidden = false;
   }, 5000);
   return () => window.clearTimeout(timer);
+};
+
+// A second authenticated request on a stalled QUIC connection can
+// postpone its next probe. Check a public asset without credentials.
+const checkConnection = async () => {
+  try {
+    const response = await fetch('/site.webmanifest', {
+      method: 'HEAD',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+      signal: AbortSignal.timeout(2000),
+    });
+    return response.ok ? 'ready' : 'failed';
+  } catch (error) {
+    return error instanceof DOMException && error.name === 'TimeoutError'
+      ? 'timeout'
+      : 'failed';
+  }
+};
+
+const DashboardLink = () => {
+  const attempt = useRef(0);
+  const [status, setStatus] = useState<
+    'waiting' | 'checking' | 'offline' | 'retrying' | 'failed'
+  >('waiting');
+
+  const allowOverride = status === 'failed' || status === 'retrying';
+  const open = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      (allowOverride && navigator.onLine)
+    ) {
+      attempt.current++;
+      if (status === 'checking' || status === 'retrying') setStatus('waiting');
+      return;
+    }
+    event.preventDefault();
+    if (status === 'checking') return;
+    const id = ++attempt.current;
+    if (!navigator.onLine) {
+      setStatus('offline');
+      return;
+    }
+
+    const link = event.currentTarget;
+    const current = () => link.isConnected && id === attempt.current;
+    const reachable = () => !document.hidden && navigator.onLine;
+    setStatus('checking');
+    let result = await checkConnection();
+    if (!current()) return;
+
+    // Give the original request time to recover. Only a timeout warrants
+    // one more check, and the user can override it throughout the wait.
+    if (result === 'timeout' && reachable()) {
+      setStatus('retrying');
+      await new Promise((resolve) => window.setTimeout(resolve, 3500));
+      if (!current()) return;
+      if (reachable()) result = await checkConnection();
+      if (!current()) return;
+    }
+    if (result === 'ready' && reachable()) {
+      window.location.assign(link.href);
+      return;
+    }
+    setStatus(navigator.onLine ? 'failed' : 'offline');
+  };
+
+  return (
+    <FieldDescription ref={delayDashboardLink} hidden className="text-center">
+      {status === 'waiting' && 'Back online? '}
+      {status === 'checking' && 'Checking connection… '}
+      {status === 'offline' && 'Check your connection and try again. '}
+      {status === 'retrying' && 'Still checking your connection… '}
+      {status === 'failed' && 'Couldn’t confirm the connection. '}
+      <a href="/dashboard" aria-disabled={status === 'checking'} onClick={open}>
+        {allowOverride ? 'Open anyway' : 'Open dashboard'}
+      </a>
+    </FieldDescription>
+  );
 };
 
 export const LoginForm = ({
@@ -208,15 +293,7 @@ export const LoginForm = ({
                       ? 'Logging in...'
                       : 'Login'}
                 </Button>
-                {openingDashboard && (
-                  <FieldDescription
-                    ref={delayDashboardLink}
-                    hidden
-                    className="text-center"
-                  >
-                    Back online? <a href="/dashboard">Open dashboard</a>
-                  </FieldDescription>
-                )}
+                {openingDashboard && <DashboardLink />}
               </Field>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
                 Or continue with
