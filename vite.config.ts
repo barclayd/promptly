@@ -5,7 +5,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 // Rolldown includes static dependencies in the first matching group.
-// Keep shared primitives ahead of the forms and authenticated sidebar.
+// Keep the landing page's shared UI ahead of the authenticated sidebar.
+// Group the dashboard imports to keep the login POST from competing with lots of small downloads.
 const startupGroups = [
   {
     name: 'framework',
@@ -16,15 +17,18 @@ const startupGroups = [
     test: /\/node_modules\/@tabler\/icons-react\//,
     minShareCount: 2,
   },
-  { name: 'tabs', test: /\/app\/components\/ui\/(tabs|badge)\.tsx$/ },
+  {
+    name: 'tabs',
+    test: /\/app\/components\/(ui\/(tabs|badge)|landing\/hero-demo\/animations\/number-ticker)\.tsx$/,
+  },
   {
     name: 'forms',
     test: /\/app\/components\/ui\/(input|label|separator|sonner|field|card)\.tsx$/,
   },
-  { name: 'lucide', test: /\/node_modules\/lucide-react\//, minShareCount: 2 },
   {
     name: 'sidebar',
-    test: /\/app\/components\/(sidebar-left|site-header)\.tsx$/,
+    test: /\/node_modules\/lucide-react\/|\/app\/components\/(sidebar-left|site-header|trial-banner|trial-expired-modal|ui\/folder)\.tsx$/,
+    minShareCount: 2,
   },
 ];
 
