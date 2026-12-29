@@ -34,3 +34,39 @@ index 5ecb23a184a62b03338b862958a00e7d290f030f..93ec4f66ea3fab0ac6b535321738b7ba
  		}
  	}).toString();
  	if (props.nonce == null && remixContext?.nonce) props.nonce = remixContext.nonce;
+diff --git a/dist/development/lib/dom/ssr/routeModules.js b/dist/development/lib/dom/ssr/routeModules.js
+index 373a88a8ce31edb9337522dfd521998ce45f01f6..53620aba2cc4b794b6c6cb6d6beecb9d59e259a1 100644
+--- a/dist/development/lib/dom/ssr/routeModules.js
++++ b/dist/development/lib/dom/ssr/routeModules.js
+@@ -22,2 +22,13 @@
+ 	} catch (error) {
++		// A failed GET can leave the login page offline after a successful
++		// password submission. Keep its reconnect controls until we can retry.
++		if (error instanceof TypeError && /fetch dynamically imported module|loading dynamically imported module|importing a module script failed/i.test(error.message)) {
++			const retry = new URL(route.module, location.href);
++			if (retry.origin === location.origin && !retry.searchParams.has("asset-retry")) {
++				await new Promise((resolve) => setTimeout(resolve, 1000));
++				if (!navigator.onLine) await new Promise((resolve) => window.addEventListener("online", resolve, { once: true }));
++				retry.searchParams.set("asset-retry", "1");
++				return loadRouteModule({ ...route, module: retry.pathname + retry.search }, routeModulesCache);
++			}
++		}
+ 		console.error(`Error loading route module \`${route.module}\`, reloading page...`);
+diff --git a/dist/production/lib/dom/ssr/routeModules.js b/dist/production/lib/dom/ssr/routeModules.js
+index 373a88a8ce31edb9337522dfd521998ce45f01f6..53620aba2cc4b794b6c6cb6d6beecb9d59e259a1 100644
+--- a/dist/production/lib/dom/ssr/routeModules.js
++++ b/dist/production/lib/dom/ssr/routeModules.js
+@@ -22,2 +22,13 @@
+ 	} catch (error) {
++		// A failed GET can leave the login page offline after a successful
++		// password submission. Keep its reconnect controls until we can retry.
++		if (error instanceof TypeError && /fetch dynamically imported module|loading dynamically imported module|importing a module script failed/i.test(error.message)) {
++			const retry = new URL(route.module, location.href);
++			if (retry.origin === location.origin && !retry.searchParams.has("asset-retry")) {
++				await new Promise((resolve) => setTimeout(resolve, 1000));
++				if (!navigator.onLine) await new Promise((resolve) => window.addEventListener("online", resolve, { once: true }));
++				retry.searchParams.set("asset-retry", "1");
++				return loadRouteModule({ ...route, module: retry.pathname + retry.search }, routeModulesCache);
++			}
++		}
+ 		console.error(`Error loading route module \`${route.module}\`, reloading page...`);
