@@ -55,7 +55,7 @@ export const rootStatements = (
       .bind(...args),
     db
       .prepare(
-        "SELECT key, value FROM user_state WHERE user_id = ? AND key != 'signup-source'",
+        "SELECT key, value FROM user_state WHERE user_id = ? AND key NOT IN ('signup-source', 'signup-tool')",
       )
       .bind(userId),
   ];

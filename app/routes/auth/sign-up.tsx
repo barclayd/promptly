@@ -68,6 +68,7 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
 
   try {
     const response = await auth.api.signUpEmail({
+      headers: request.headers,
       body: {
         name: result.data.name,
         email: result.data.email,

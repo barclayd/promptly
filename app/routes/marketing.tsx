@@ -129,14 +129,18 @@ const Privacy = () => (
       in and a traffic source for seven days. For selected sources such as
       GitHub or n8n we store the service name. We discard full referrers and
       campaign text. We use these to count visits and clicks on sign-up and
-      sales links. If you create a workspace during that time, we save the
-      source and page with your account to measure whether you publish a first
-      prompt. The measurement excludes prompt text, search queries and API keys.
+      sales links. The cookie also remembers the first free tool you use or
+      start signing up from after opting in. If you sign up before the cookie
+      expires, we save that tool’s name with your account to measure whether you
+      publish your first prompt within seven days of signing up. If you create a
+      workspace while the cookie is active, we save the source and page to
+      measure whether anyone in the workspace publishes in its first week. We
+      exclude tool inputs, prompt text, search queries and API keys.
     </p>
     <p>
-      Untick the box in the footer to remove the cookie and stop future
-      measurement. Contact us if you want previously saved account information
-      removed.
+      Untick the box in the footer to remove the cookie and stop recording new
+      visits, tool use and sign-up sources. Contact us if you want previously
+      saved account information removed.
     </p>
     <h2>Managing your data</h2>
     <p>

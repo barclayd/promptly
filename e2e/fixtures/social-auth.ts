@@ -22,6 +22,7 @@ export const withSocialAuth = async (
       provider: (typeof socialProviders)[number],
       redirectTo: string,
       verified?: boolean,
+      cookie?: string,
     ) => Promise<Response>;
   }) => Promise<void>,
 ) => {
@@ -83,6 +84,7 @@ export const withSocialAuth = async (
       provider: (typeof socialProviders)[number],
       redirectTo: string,
       verified = true,
+      cookie = '',
     ) => {
       const configuredProvider = authContext.socialProviders.find(
         (candidate) => candidate.id === provider,
@@ -136,7 +138,11 @@ export const withSocialAuth = async (
       );
       return auth.handler(
         new Request(callbackUrl, {
-          headers: { Cookie: toRequestCookieHeader(response) },
+          headers: {
+            Cookie: [toRequestCookieHeader(response), cookie]
+              .filter(Boolean)
+              .join('; '),
+          },
         }),
       );
     };

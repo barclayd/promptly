@@ -6,6 +6,7 @@ import { D1Dialect } from 'kysely-d1';
 import type { RouterContextProvider } from 'react-router';
 import { cloudflareContext } from '~/context';
 import { trialStripe } from '~/plugins/trial-stripe';
+import { recordToolSignup } from './acquisition.server';
 import { recordLoginQuery } from './login-timing.server';
 import { confirmDeletion, trackLogout } from './logout.server';
 import { getActiveOrganization } from './org.server';
@@ -85,6 +86,14 @@ const createAuth = (ctx: Readonly<RouterContextProvider>, joins: boolean) => {
       },
     },
     databaseHooks: {
+      user: {
+        create: {
+          after: async (user, endpoint) => {
+            const headers = endpoint?.headers ?? endpoint?.request?.headers;
+            await recordToolSignup(db, user, headers?.get('cookie') ?? '');
+          },
+        },
+      },
       session: {
         create: {
           before: async (session, endpoint) => {
