@@ -26,6 +26,7 @@ type ActionData = {
 
 interface LoginFormProps extends React.ComponentProps<'div'> {
   fetcher: FetcherWithComponents<ActionData>;
+  openingDashboard: boolean;
   onPasswordInput?: () => void;
   redirectTo?: string | null;
   authError?: string | null;
@@ -63,9 +64,20 @@ const watchPassword = (input: HTMLInputElement, preload: () => void) => {
   };
 };
 
+// A document GET can help after reconnecting. Leave the original request
+// alone unless the user chooses to open a fresh page.
+const delayDashboardLink = (node: HTMLParagraphElement | null) => {
+  if (!node) return;
+  const timer = window.setTimeout(() => {
+    node.hidden = false;
+  }, 5000);
+  return () => window.clearTimeout(timer);
+};
+
 export const LoginForm = ({
   className,
   fetcher,
+  openingDashboard,
   onPasswordInput,
   redirectTo,
   authError,
@@ -188,10 +200,23 @@ export const LoginForm = ({
                   {errors.form[0]}
                 </p>
               )}
-              <Field>
+              <Field aria-live="polite">
                 <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Logging in...' : 'Login'}
+                  {openingDashboard
+                    ? 'Opening dashboard…'
+                    : isSubmitting
+                      ? 'Logging in...'
+                      : 'Login'}
                 </Button>
+                {openingDashboard && (
+                  <FieldDescription
+                    ref={delayDashboardLink}
+                    hidden
+                    className="text-center"
+                  >
+                    Back online? <a href="/dashboard">Open dashboard</a>
+                  </FieldDescription>
+                )}
               </Field>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
                 Or continue with
