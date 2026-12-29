@@ -5,7 +5,7 @@ import {
   IconFilePlus,
   IconVariable,
 } from '@tabler/icons-react';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { Button } from '~/components/ui/button';
 import {
   Dialog,
@@ -17,6 +17,7 @@ import {
 } from '~/components/ui/dialog';
 import { Input } from '~/components/ui/input';
 import { Textarea } from '~/components/ui/textarea';
+import { useHydrated } from '~/hooks/use-hydrated';
 import { sharingOrigin } from '~/lib/sharing-paths';
 import type { Collection } from '~/lib/validations/sharing';
 import { CopyButton } from './public';
@@ -79,7 +80,6 @@ const EmbedDialog = ({ id, item }: Pick<EntryProps, 'id' | 'item'>) => {
   );
 };
 
-const subscribe = () => () => {};
 const variablePattern = /\$\{([A-Za-z_][A-Za-z0-9_]{0,48})\}/g;
 export const PromptExample = ({
   id,
@@ -88,12 +88,7 @@ export const PromptExample = ({
   embedded = false,
   showCredit = true,
 }: EntryProps & { embedded?: boolean; showCredit?: boolean }) => {
-  // Prevent input during hydration from being discarded on the first render.
-  const ready = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
+  const ready = useHydrated();
   const [values, setValues] = useState(new Map<string, string>());
   const variables = [
     ...new Set(Array.from(example.body.matchAll(variablePattern), (m) => m[1])),
