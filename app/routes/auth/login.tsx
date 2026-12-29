@@ -15,11 +15,7 @@ import { PasswordRecovery } from '~/components/password-recovery';
 import { sessionContext } from '~/context';
 import { getLoginAuth } from '~/lib/auth.server';
 import { forwardAuthCookies } from '~/lib/auth-cookies.server';
-import {
-  authFormError,
-  submitAuthForm,
-  useAuthReturnPath,
-} from '~/lib/auth-form';
+import { authFormError, submitLogin, useAuthReturnPath } from '~/lib/auth-form';
 import { timePasswordLogin } from '~/lib/login-timing.server';
 import { getRedirectTarget } from '~/lib/redirect';
 import { loginSchema } from '~/lib/validations/auth';
@@ -45,7 +41,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   return null;
 };
 
-export const clientAction = submitAuthForm;
+export const clientAction = submitLogin;
 
 export const action = async ({ request, context }: Route.ActionArgs) => {
   const startMs = performance.now();
