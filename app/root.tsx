@@ -7,6 +7,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLoaderData,
+  useLocation,
   useMatches,
 } from 'react-router';
 import {
@@ -313,6 +314,39 @@ const App = () => {
 export default App;
 
 export const ErrorBoundary = ({ error }: Route.ErrorBoundaryProps) => {
+  const { pathname } = useLocation();
+  // Gateway responses keep their status. A reset or an unreadable data
+  // response can reach the boundary as an ordinary Error instead.
+  if (
+    pathname === '/dashboard' &&
+    (isRouteErrorResponse(error) ? error.status >= 500 : error instanceof Error)
+  ) {
+    return (
+      <main className="grid min-h-svh place-items-center p-6">
+        <div className="max-w-sm text-center">
+          <h1
+            className="text-2xl font-semibold tracking-tight"
+            ref={(node) => {
+              if (node)
+                window.dispatchEvent(new Event('promptly:dashboard-error'));
+            }}
+          >
+            Couldn’t load the dashboard
+          </h1>
+          <p role="alert" className="mt-2 text-sm text-muted-foreground">
+            Check your connection or wait a moment, then try again.
+          </p>
+          <a
+            href="/dashboard"
+            className="mt-6 inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            Try again
+          </a>
+        </div>
+      </main>
+    );
+  }
+
   let message = 'Oops!';
   let details = 'An unexpected error occurred.';
   let stack: string | undefined;

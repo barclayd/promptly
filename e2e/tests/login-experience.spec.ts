@@ -124,3 +124,36 @@ test('a successful login redirected away from the dashboard ends the timer', asy
     .poll(() => diagnostics, { timeout: 3000 })
     .toEqual([['interrupted', expect.any(Number), expect.any(Number), -1]]);
 });
+
+test('a failed dashboard load can retry without posting the password again', async ({
+  page,
+}) => {
+  let submissions = 0;
+  const reports: unknown[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === endpoint) reports.push(request.postDataJSON());
+    if (path === '/login.data' && request.method() === 'POST') submissions++;
+  });
+  await page.route('**/dashboard.data*', (route) =>
+    route.fulfill({ status: 503, body: 'Temporary upstream failure' }),
+  );
+  await page.goto('/login');
+  await page.waitForFunction(() => '__reactRouterDataRouter' in window);
+  await page.locator('#email').fill(TEST_USER.email);
+  await page.locator('#password').fill(TEST_USER.password);
+  await page.getByRole('button', { name: 'Login', exact: true }).click();
+
+  const retry = page.getByRole('link', { name: 'Try again' });
+  await expect(retry).toHaveAttribute('href', '/dashboard');
+  await expect
+    .poll(() => reports)
+    .toEqual([['unavailable', expect.any(Number), expect.any(Number), -1]]);
+  const document = page.waitForRequest(
+    (req) => req.isNavigationRequest() && req.url().endsWith('/dashboard'),
+  );
+  await retry.press('Enter');
+  expect((await document).method()).toBe('GET');
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  expect(submissions).toBe(1);
+});
