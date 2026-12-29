@@ -169,6 +169,7 @@ const Login = () => {
             )}
             <LoginForm
               fetcher={fetcher}
+              openingDashboard={dashboard && openingDashboard}
               onPasswordInput={
                 dashboard && !passwordStarted && saveData === false
                   ? () => setPasswordStarted(true)
