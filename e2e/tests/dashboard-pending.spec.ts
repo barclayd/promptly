@@ -91,36 +91,84 @@ test('a stalled dashboard opens after reconnecting without resubmitting the pass
   });
 });
 
-test('a timed out check leaves the current request running with a manual fallback', async ({
+for (const action of [
+  'manual override',
+  'reconnect',
+  'original completes',
+  'still offline',
+]) {
+  test(`a timed out dashboard check handles ${action}`, async ({ page }) => {
+    const check = Promise.withResolvers<void>();
+    let count = 0;
+    await page.route('**/site.webmanifest', async (route) => {
+      if (!isCheck(route.request())) return route.continue();
+      if (++count === 2 && action === 'reconnect')
+        return route.fulfill({ status: 200 });
+      await check.promise;
+      await route.abort();
+    });
+    try {
+      await withStalledDashboard(page, async (requests, finish) => {
+        const link = page.getByRole('link', { name: 'Open dashboard' });
+        await link.click();
+        await expect(link).toBeDisabled();
+        await link.dispatchEvent('click');
+        const fallback = page.getByRole('link', { name: 'Open anyway' });
+        await expect(fallback).toBeVisible();
+        await expect(
+          page.getByText('Still checking your connection'),
+        ).toBeVisible();
+        await expect(page).toHaveURL('/login');
+        expect(requests.slice(2)).toEqual(['HEAD /site.webmanifest']);
+        if (action === 'manual override') {
+          await fallback.click();
+        } else if (action === 'original completes') {
+          finish();
+          await expect(page).toHaveURL('/dashboard');
+          await page.clock.fastForward(4000);
+          expect(requests).toHaveLength(3);
+          return;
+        } else {
+          await page.clock.fastForward(4000);
+          if (action === 'still offline') {
+            await expect(
+              page.getByText('Couldn’t confirm the connection.'),
+            ).toBeVisible();
+            await page.clock.fastForward(10000);
+            await expect(fallback).toBeEnabled();
+            expect(requests.slice(3)).toEqual(['HEAD /site.webmanifest']);
+            return;
+          }
+        }
+        await expect(page).toHaveURL('/dashboard');
+        expect(requests.slice(3)).toEqual(
+          action === 'reconnect'
+            ? ['HEAD /site.webmanifest', 'GET /dashboard']
+            : ['GET /dashboard'],
+        );
+      });
+    } finally {
+      check.resolve();
+    }
+  });
+}
+
+test('a failed dashboard check does not retry automatically', async ({
   page,
 }) => {
-  const check = Promise.withResolvers<void>();
-  await page.route('**/site.webmanifest', async (route) => {
-    if (!isCheck(route.request())) return route.continue();
-    await check.promise;
-    await route.abort();
+  await page.route('**/site.webmanifest', (route) =>
+    isCheck(route.request())
+      ? route.fulfill({ status: 503 })
+      : route.continue(),
+  );
+  await withStalledDashboard(page, async (requests) => {
+    await page.getByRole('link', { name: 'Open dashboard' }).click();
+    await expect(
+      page.getByText('Couldn’t confirm the connection.'),
+    ).toBeVisible();
+    await page.clock.fastForward(10000);
+    expect(requests.slice(2)).toEqual(['HEAD /site.webmanifest']);
   });
-  try {
-    await withStalledDashboard(page, async (requests) => {
-      const link = page.getByRole('link', { name: 'Open dashboard' });
-      await link.click();
-      await expect(link).toBeDisabled();
-      await link.dispatchEvent('click');
-      const fallback = page.getByRole('link', { name: 'Open anyway' });
-      await expect(fallback).toBeVisible();
-      await expect(page).toHaveURL('/login');
-      expect(requests).toEqual([
-        'POST /login.data',
-        'GET /dashboard.data',
-        'HEAD /site.webmanifest',
-      ]);
-      await fallback.click();
-      await expect(page).toHaveURL('/dashboard');
-      expect(requests.slice(3)).toEqual(['GET /dashboard']);
-    });
-  } finally {
-    check.resolve();
-  }
 });
 
 test('a late connection check cannot replace a dashboard that finished loading', async ({

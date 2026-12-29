@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FetcherWithComponents } from 'react-router';
 import { NavLink } from 'react-router';
 import { toast } from 'sonner';
@@ -74,49 +74,75 @@ const delayDashboardLink = (node: HTMLParagraphElement | null) => {
   return () => window.clearTimeout(timer);
 };
 
+// A second authenticated request on a stalled QUIC connection can
+// postpone its next probe. Check a public asset without credentials.
+const checkConnection = async () => {
+  try {
+    const response = await fetch('/site.webmanifest', {
+      method: 'HEAD',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+      signal: AbortSignal.timeout(2000),
+    });
+    return response.ok ? 'ready' : 'failed';
+  } catch (error) {
+    return error instanceof DOMException && error.name === 'TimeoutError'
+      ? 'timeout'
+      : 'failed';
+  }
+};
+
 const DashboardLink = () => {
+  const attempt = useRef(0);
   const [status, setStatus] = useState<
-    'waiting' | 'checking' | 'offline' | 'failed'
+    'waiting' | 'checking' | 'offline' | 'retrying' | 'failed'
   >('waiting');
 
+  const allowOverride = status === 'failed' || status === 'retrying';
   const open = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (
       event.button !== 0 ||
       event.metaKey ||
       event.ctrlKey ||
       event.shiftKey ||
-      event.altKey
-    )
+      event.altKey ||
+      (allowOverride && navigator.onLine)
+    ) {
+      attempt.current++;
+      if (status === 'checking' || status === 'retrying') setStatus('waiting');
       return;
-    if (status === 'failed' && navigator.onLine) return;
+    }
     event.preventDefault();
     if (status === 'checking') return;
+    const id = ++attempt.current;
     if (!navigator.onLine) {
       setStatus('offline');
       return;
     }
 
-    // A second authenticated request on a stalled QUIC connection can
-    // postpone its next probe. Check a public asset without credentials.
     const link = event.currentTarget;
+    const current = () => link.isConnected && id === attempt.current;
+    const reachable = () => !document.hidden && navigator.onLine;
     setStatus('checking');
-    try {
-      const response = await fetch('/site.webmanifest', {
-        method: 'HEAD',
-        credentials: 'omit',
-        cache: 'no-store',
-        referrerPolicy: 'no-referrer',
-        redirect: 'error',
-        signal: AbortSignal.timeout(2000),
-      });
-      if (response.ok && navigator.onLine && link.isConnected) {
-        window.location.assign(link.href);
-        return;
-      }
-    } catch {
-      // Keep the original dashboard load running if the check fails.
+    let result = await checkConnection();
+    if (!current()) return;
+
+    // Give the original request time to recover. Only a timeout warrants
+    // one more check, and the user can override it throughout the wait.
+    if (result === 'timeout' && reachable()) {
+      setStatus('retrying');
+      await new Promise((resolve) => window.setTimeout(resolve, 3500));
+      if (!current()) return;
+      if (reachable()) result = await checkConnection();
+      if (!current()) return;
     }
-    if (link.isConnected) setStatus(navigator.onLine ? 'failed' : 'offline');
+    if (result === 'ready' && reachable()) {
+      window.location.assign(link.href);
+      return;
+    }
+    setStatus(navigator.onLine ? 'failed' : 'offline');
   };
 
   return (
@@ -124,9 +150,10 @@ const DashboardLink = () => {
       {status === 'waiting' && 'Back online? '}
       {status === 'checking' && 'Checking connection… '}
       {status === 'offline' && 'Check your connection and try again. '}
+      {status === 'retrying' && 'Still checking your connection… '}
       {status === 'failed' && 'Couldn’t confirm the connection. '}
       <a href="/dashboard" aria-disabled={status === 'checking'} onClick={open}>
-        {status === 'failed' ? 'Open anyway' : 'Open dashboard'}
+        {allowOverride ? 'Open anyway' : 'Open dashboard'}
       </a>
     </FieldDescription>
   );
