@@ -38,6 +38,10 @@ export const startLogin = () => {
   if (document.hidden || optedOut()) return;
   const start = performance.now();
   const interrupt = () => attempt.finish('interrupted');
+  const unavailable = () => {
+    if (attempt.actionMs >= 0 && location.pathname === '/dashboard')
+      attempt.finish('unavailable');
+  };
   const ready = () => {
     if (attempt.actionMs >= 0 && location.pathname === '/dashboard')
       attempt.finish('ready');
@@ -51,6 +55,7 @@ export const startLogin = () => {
       pending = undefined;
       clearTimeout(timeout);
       window.removeEventListener('promptly:dashboard', ready);
+      window.removeEventListener('promptly:dashboard-error', unavailable);
       document.removeEventListener('visibilitychange', interrupt);
       window.removeEventListener('pagehide', interrupt);
       if (optedOut()) return;
@@ -77,6 +82,7 @@ export const startLogin = () => {
   };
   pending = attempt;
   window.addEventListener('promptly:dashboard', ready);
+  window.addEventListener('promptly:dashboard-error', unavailable);
   document.addEventListener('visibilitychange', interrupt);
   window.addEventListener('pagehide', interrupt);
 };
