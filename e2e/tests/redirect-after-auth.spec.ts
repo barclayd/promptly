@@ -99,6 +99,7 @@ for (const scenario of [
   'autofill',
   'offline',
   'save data',
+  'unknown connection',
   'settings',
 ]) {
   test(`login waits for authentication to load the dashboard route and data (${scenario})`, async ({
@@ -124,13 +125,14 @@ for (const scenario of [
       if ([sidebar, tabs, dashboard, '/dashboard.data'].includes(path))
         requested.push(path);
     });
-    if (scenario === 'save data') {
-      await page.addInitScript(() => {
-        Object.defineProperty(navigator, 'connection', {
-          value: { saveData: true },
-        });
+    await page.addInitScript((scenario) => {
+      Object.defineProperty(navigator, 'connection', {
+        value:
+          scenario === 'unknown connection'
+            ? undefined
+            : { saveData: scenario === 'save data' },
       });
-    }
+    }, scenario);
     await page.goto(
       scenario === 'settings' ? '/login?redirectTo=%2Fsettings' : ROUTES.login,
     );

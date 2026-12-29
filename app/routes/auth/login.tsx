@@ -122,12 +122,14 @@ const Login = () => {
   const redirectTo = useAuthReturnPath(searchParams.get('redirectTo'));
   const dashboard = getRedirectTarget(redirectTo) === '/dashboard';
   const [passwordStarted, setPasswordStarted] = useState(false);
-  // Keep the submit fallback for autofill and late route discovery.
+  const saveData = (
+    globalThis.navigator as Navigator & { connection?: { saveData?: boolean } }
+  )?.connection?.saveData;
+  // Only speculate before submit if we know Data Saver is off.
   const preloadDashboard =
     dashboard &&
-    (passwordStarted || fetcher.state === 'submitting') &&
-    !(navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection?.saveData;
+    ((passwordStarted && saveData === false) ||
+      (fetcher.state === 'submitting' && !saveData));
   const openingDashboard =
     fetcher.state === 'loading' &&
     navigation.location?.pathname === '/dashboard';
