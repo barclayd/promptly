@@ -135,3 +135,27 @@ test('a dropped logout preserves the page and allows retry', async ({
   await logOut();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('password login and logout refresh the current account', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await page.waitForFunction(() => '__reactRouterDataRouter' in window);
+  await page.locator('#email').fill(TEST_USER.email);
+  await page.locator('#password').fill(TEST_USER.password);
+  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await expect(page).toHaveURL('/dashboard');
+
+  // The sidebar reads its user from the root loader.
+  await page.getByRole('button', { name: TEST_USER.email }).click();
+  await page.getByRole('menuitem', { name: 'Log out' }).click();
+  await expect(page).toHaveURL('/login');
+
+  // The login screen must not retain the previous workspace for the next user.
+  const root = await page.evaluate(() => {
+    const router = Reflect.get(window, '__reactRouterDataRouter');
+    const { user, subscription } = router.state.loaderData.root;
+    return { user: !!user, subscription: !!subscription };
+  });
+  expect(root).toEqual({ user: false, subscription: false });
+});
