@@ -94,62 +94,109 @@ test('default login opens the dashboard without reloading across a deploy', asyn
   expect(requested.filter((url) => url === '/dashboard.data')).toHaveLength(1);
 });
 
-test('login preloads dashboard imports but waits for authentication to load the route and data', async ({
-  page,
-}) => {
-  // The dev server has no production chunks. Supply their names in the manifest.
-  const sidebar = '/assets/sidebar-abcdefgh.js';
-  const tabs = '/assets/tabs-abcdefgh.js';
-  const dashboard = '/assets/dashboard-abcdefgh.js';
-  for (const asset of [sidebar, tabs, dashboard]) {
-    await page.route(`**${asset}`, (route) =>
-      route.fulfill({ contentType: 'text/javascript', body: 'export {}' }),
+for (const scenario of [
+  'typing',
+  'autofill',
+  'offline',
+  'save data',
+  'unknown connection',
+  'settings',
+]) {
+  test(`login waits for authentication to load the dashboard route and data (${scenario})`, async ({
+    page,
+  }) => {
+    // The dev server has no production chunks. Supply their names in the manifest.
+    const sidebar = '/assets/sidebar-abcdefgh.js';
+    const tabs = '/assets/tabs-abcdefgh.js';
+    const dashboard = '/assets/dashboard-abcdefgh.js';
+    for (const asset of [sidebar, tabs, dashboard]) {
+      await page.route(`**${asset}`, (route) =>
+        route.fulfill({ contentType: 'text/javascript', body: 'export {}' }),
+      );
+    }
+    const gate = Promise.withResolvers<void>();
+    await page.route('**/login.data*', async (route) => {
+      await gate.promise;
+      await route.abort('failed');
+    });
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if ([sidebar, tabs, dashboard, '/dashboard.data'].includes(path))
+        requested.push(path);
+    });
+    await page.addInitScript((scenario) => {
+      Object.defineProperty(navigator, 'connection', {
+        value:
+          scenario === 'unknown connection'
+            ? undefined
+            : { saveData: scenario === 'save data' },
+      });
+    }, scenario);
+    await page.goto(
+      scenario === 'settings' ? '/login?redirectTo=%2Fsettings' : ROUTES.login,
     );
-  }
-  const gate = Promise.withResolvers<void>();
-  await page.route('**/login.data*', async (route) => {
-    await gate.promise;
-    await route.abort('failed');
+    // Save Data can prevent automatic route discovery.
+    await page.waitForFunction(() => '__reactRouterDataRouter' in window);
+    await page.evaluate(
+      ({ sidebar, tabs, dashboard }) => {
+        const manifest = (
+          window as Window & {
+            __reactRouterManifest?: EntryContext['manifest'];
+          }
+        ).__reactRouterManifest;
+        if (!manifest) throw new Error('Missing manifest');
+        const { routes } = manifest;
+        const login = routes['routes/auth/login'];
+        if (!login) throw new Error('Missing login route');
+        routes['routes/dashboard'] = {
+          ...(routes['routes/dashboard'] ?? login),
+          id: 'routes/dashboard',
+          imports: [sidebar, tabs],
+          module: dashboard,
+        };
+      },
+      { sidebar, tabs, dashboard },
+    );
+    await page.locator('#email').fill(TEST_USER.email);
+    const password = page.locator('#password');
+    await password.focus();
+    expect(requested).toEqual([]);
+    if (scenario === 'offline') {
+      await page.context().setOffline(true);
+      await page.waitForFunction(() => !navigator.onLine);
+    }
+    if (scenario === 'autofill') {
+      await password.fill(TEST_USER.password);
+    } else {
+      await password.pressSequentially(TEST_USER.password);
+    }
+    const expected =
+      scenario === 'settings' || scenario === 'save data'
+        ? []
+        : [sidebar, tabs];
+    await expect
+      .poll(() => requested.toSorted())
+      .toEqual(scenario === 'typing' ? expected : []);
+    if (scenario === 'offline') {
+      await page.context().setOffline(false);
+      await page.waitForFunction(() => navigator.onLine);
+    }
+    try {
+      await Promise.all([
+        page.waitForRequest('**/login.data*'),
+        page.getByRole('button', { name: 'Login', exact: true }).click(),
+      ]);
+      await expect.poll(() => requested.toSorted()).toEqual(expected);
+    } finally {
+      gate.resolve();
+    }
+    await expect(page.getByRole('alert')).toContainText(
+      'Check your connection',
+    );
+    expect(requested.toSorted()).toEqual(expected);
   });
-  const requested: string[] = [];
-  page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if ([sidebar, tabs, dashboard, '/dashboard.data'].includes(path))
-      requested.push(path);
-  });
-  await Promise.all([
-    page.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/__manifest',
-    ),
-    page.goto(ROUTES.login),
-  ]);
-  await page.evaluate(
-    ({ sidebar, tabs, dashboard }) => {
-      const manifest = (
-        window as Window & { __reactRouterManifest?: EntryContext['manifest'] }
-      ).__reactRouterManifest;
-      const providers =
-        manifest?.routes['routes/layouts/authenticated-providers'];
-      const route = manifest?.routes['routes/dashboard'];
-      if (!providers || !route) throw new Error('Missing dashboard routes');
-      providers.imports = [sidebar, tabs];
-      route.imports = [tabs];
-      route.module = dashboard;
-    },
-    { sidebar, tabs, dashboard },
-  );
-  await page.locator('#email').fill(TEST_USER.email);
-  await page.locator('#password').fill(TEST_USER.password);
-  expect(requested).toEqual([]);
-  try {
-    await page.getByRole('button', { name: 'Login', exact: true }).click();
-    await expect.poll(() => requested.toSorted()).toEqual([sidebar, tabs]);
-  } finally {
-    gate.resolve();
-  }
-  await expect(page.getByRole('alert')).toContainText('Check your connection');
-  expect(requested.toSorted()).toEqual([sidebar, tabs]);
-});
+}
 
 test('sign up link preserves redirectTo param', async ({ page }) => {
   await page.goto('/login?redirectTo=%2Fcomposers');

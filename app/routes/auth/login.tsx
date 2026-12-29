@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import {
   data,
   Link,
@@ -121,11 +121,15 @@ const Login = () => {
   const { state } = useLocation();
   const redirectTo = useAuthReturnPath(searchParams.get('redirectTo'));
   const dashboard = getRedirectTarget(redirectTo) === '/dashboard';
-  const submitting =
+  const [passwordStarted, setPasswordStarted] = useState(false);
+  const saveData = (
+    globalThis.navigator as Navigator & { connection?: { saveData?: boolean } }
+  )?.connection?.saveData;
+  // Only speculate before submit if we know Data Saver is off.
+  const preloadDashboard =
     dashboard &&
-    fetcher.state === 'submitting' &&
-    !(navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection?.saveData;
+    ((passwordStarted && saveData === false) ||
+      (fetcher.state === 'submitting' && !saveData));
   const openingDashboard =
     fetcher.state === 'loading' &&
     navigation.location?.pathname === '/dashboard';
@@ -149,7 +153,7 @@ const Login = () => {
                 Dashboard
               </Link>
             )}
-            {(submitting || openingDashboard) && <DashboardImports />}
+            {(preloadDashboard || openingDashboard) && <DashboardImports />}
             {state?.passwordUpdated && (
               <p role="status" className="mb-4 text-center text-sm">
                 Password updated. Sign in with your new password.
@@ -157,6 +161,7 @@ const Login = () => {
             )}
             <LoginForm
               fetcher={fetcher}
+              onPasswordInput={() => setPasswordStarted(true)}
               redirectTo={redirectTo}
               authError={searchParams.get('error')}
             />
