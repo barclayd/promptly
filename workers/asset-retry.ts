@@ -4,7 +4,7 @@ export const retryMissingAsset = async (method: string, url: URL) => {
   if (
     method !== 'GET' ||
     url.hostname !== 'app.promptlycms.com' ||
-    !/^\/assets\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(url.pathname)
+    !/^\/(?:assets|app-retry)\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(url.pathname)
   ) {
     return null;
   }
@@ -23,6 +23,12 @@ export const retryMissingAsset = async (method: string, url: URL) => {
       headers.set('Location', '?asset-retry=2');
       break;
     case '?asset-retry=2':
+      // A request may still reach the previous Worker after half a second.
+      // Keep the same module identity for already open tabs and lazy imports.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      headers.set('Location', '?asset-retry=3');
+      break;
+    case '?asset-retry=3':
       return new Response('Not Found', { status: 404, headers });
     default:
       return null;

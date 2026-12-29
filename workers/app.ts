@@ -214,7 +214,10 @@ export default {
       return new Response('Not Found', { status: 404 });
     }
 
-    if (url.pathname.startsWith('/assets/')) {
+    if (
+      url.pathname.startsWith('/assets/') ||
+      url.pathname.startsWith('/app-retry/')
+    ) {
       const response = await retryMissingAsset(request.method, url);
       if (response) return response;
     }

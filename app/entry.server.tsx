@@ -2,6 +2,7 @@ import { isbot } from 'isbot';
 import { renderToReadableStream } from 'react-dom/server';
 import type { EntryContext, RouterContextProvider } from 'react-router';
 import { ServerRouter } from 'react-router';
+import { guardAppStartup } from '~/lib/app-startup.server';
 import { dashboardTimingContext } from '~/lib/dashboard-timing.server';
 import { getRedirectTarget } from '~/lib/redirect';
 import appStyles from './app.css?inline';
@@ -100,14 +101,12 @@ export default async function handleRequest(
 
   const timing = loadContext.get(dashboardTimingContext);
   timing?.mark('renderMs');
+  const context = withLoginRoutes(
+    request,
+    withDashboardStyles(request, routerContext),
+  );
   const body = await renderToReadableStream(
-    <ServerRouter
-      context={withLoginRoutes(
-        request,
-        withDashboardStyles(request, routerContext),
-      )}
-      url={request.url}
-    />,
+    <ServerRouter context={context} url={request.url} />,
     {
       onError(error: unknown) {
         responseStatusCode = 500;
@@ -130,8 +129,11 @@ export default async function handleRequest(
   }
 
   responseHeaders.set('Content-Type', 'text/html');
-  return new Response(body, {
-    headers: responseHeaders,
-    status: responseStatusCode,
-  });
+  return guardAppStartup(
+    new Response(body, {
+      headers: responseHeaders,
+      status: responseStatusCode,
+    }),
+    context,
+  );
 }
