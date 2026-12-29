@@ -97,6 +97,7 @@ test('default login opens the dashboard without reloading across a deploy', asyn
 for (const scenario of [
   'typing',
   'autofill',
+  'cleared autofill',
   'invalid password',
   'offline',
   'offline submit',
@@ -177,6 +178,16 @@ for (const scenario of [
     }
     if (scenario === 'autofill') {
       await password.fill(TEST_USER.password);
+    } else if (scenario === 'cleared autofill') {
+      await password.evaluate((input: HTMLInputElement) => {
+        input.value = 'temporary';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await page.waitForTimeout(250);
+      expect(requested).toEqual([]);
+      return;
     } else if (scenario === 'invalid password') {
       await password.fill('wrong-password');
     } else {
@@ -188,7 +199,11 @@ for (const scenario of [
         : [sidebar, tabs];
     await expect
       .poll(() => requested.toSorted())
-      .toEqual(scenario === 'typing' ? shared : []);
+      .toEqual(
+        ['typing', 'autofill', 'invalid password'].includes(scenario)
+          ? shared
+          : [],
+      );
     if (scenario === 'offline') {
       await page.context().setOffline(false);
       await page.waitForFunction(() => navigator.onLine);

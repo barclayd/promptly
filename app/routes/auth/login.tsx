@@ -173,7 +173,11 @@ const Login = () => {
             )}
             <LoginForm
               fetcher={fetcher}
-              onPasswordInput={() => setPasswordStarted(true)}
+              onPasswordInput={
+                dashboard && !passwordStarted && saveData === false
+                  ? () => setPasswordStarted(true)
+                  : undefined
+              }
               redirectTo={redirectTo}
               authError={searchParams.get('error')}
             />
