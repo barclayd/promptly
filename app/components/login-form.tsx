@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FetcherWithComponents } from 'react-router';
 import { NavLink } from 'react-router';
 import { toast } from 'sonner';
@@ -64,19 +64,9 @@ const watchPassword = (input: HTMLInputElement, preload: () => void) => {
   };
 };
 
-// A document GET can help after reconnecting. Leave the original request
-// alone unless the user chooses to open a fresh page.
-const delayDashboardLink = (node: HTMLParagraphElement | null) => {
-  if (!node) return;
-  const timer = window.setTimeout(() => {
-    node.hidden = false;
-  }, 5000);
-  return () => window.clearTimeout(timer);
-};
-
 // A second authenticated request on a stalled QUIC connection can
 // postpone its next probe. Check a public asset without credentials.
-const checkConnection = async () => {
+const checkConnection = async (signal?: AbortSignal) => {
   try {
     const response = await fetch('/site.webmanifest', {
       method: 'HEAD',
@@ -84,7 +74,7 @@ const checkConnection = async () => {
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
       redirect: 'error',
-      signal: AbortSignal.timeout(2000),
+      signal: signal ?? AbortSignal.timeout(2000),
     });
     return response.ok ? 'ready' : 'failed';
   } catch (error) {
@@ -94,7 +84,60 @@ const checkConnection = async () => {
   }
 };
 
+const reachable = () => !document.hidden && navigator.onLine;
+
 const DashboardLink = () => {
+  const pending = useRef<(() => ReturnType<typeof checkConnection>) | null>(
+    null,
+  );
+  const delayDashboardLink = useCallback(
+    (node: HTMLParagraphElement | null) => {
+      if (!node) return;
+      const controller = new AbortController();
+      const discard = () => {
+        pending.current = null;
+        controller.abort();
+      };
+      const timer = window.setTimeout(() => {
+        node.hidden = false;
+        const { connection } = navigator as Navigator & {
+          connection?: { saveData?: boolean };
+        };
+        if (
+          !reachable() ||
+          connection?.saveData !== false ||
+          typeof AbortSignal.timeout !== 'function'
+        )
+          return;
+
+        // Share only a check still in flight. Even a recent response can
+        // predate a fresh outage. A click gets its full two-second budget.
+        const timeout = window.setTimeout(discard, 2000);
+        const check = checkConnection(controller.signal).finally(() => {
+          window.clearTimeout(timeout);
+          pending.current = null;
+          window.removeEventListener('offline', discard);
+          document.removeEventListener('visibilitychange', discard);
+        });
+        window.addEventListener('offline', discard);
+        document.addEventListener('visibilitychange', discard);
+        pending.current = () => {
+          window.clearTimeout(timeout);
+          const signal = AbortSignal.timeout(2000);
+          signal.addEventListener('abort', () =>
+            controller.abort(signal.reason),
+          );
+          return check;
+        };
+      }, 5000);
+      return () => {
+        window.clearTimeout(timer);
+        discard();
+      };
+    },
+    [],
+  );
+
   const attempt = useRef(0);
   const [status, setStatus] = useState<
     'waiting' | 'checking' | 'offline' | 'retrying' | 'failed'
@@ -124,9 +167,8 @@ const DashboardLink = () => {
 
     const link = event.currentTarget;
     const current = () => link.isConnected && id === attempt.current;
-    const reachable = () => !document.hidden && navigator.onLine;
     setStatus('checking');
-    let result = await checkConnection();
+    let result = await (pending.current?.() ?? checkConnection());
     if (!current()) return;
 
     // Give the original request time to recover. Only a timeout warrants
