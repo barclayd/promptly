@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LoginForm } from '~/components/login-form';
 import { PasswordRecovery } from '~/components/password-recovery';
 import { sessionContext } from '~/context';
-import { getAuth } from '~/lib/auth.server';
+import { getLoginAuth } from '~/lib/auth.server';
 import { forwardAuthCookies } from '~/lib/auth-cookies.server';
 import {
   authFormError,
@@ -64,7 +64,7 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
     );
   }
 
-  const auth = getAuth(context);
+  const auth = getLoginAuth(context);
 
   try {
     const response = await auth.api.signInEmail({
