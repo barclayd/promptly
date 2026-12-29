@@ -93,9 +93,9 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
   }
 };
 
-// Start the public imports before the login response adds session cookies
-// to each request. React Router still loads the route modules and data.
-const DashboardImports = () => {
+// Download public scripts before the login response adds session cookies.
+// React Router still runs the modules and loads data after sign-in.
+const DashboardImports = ({ includeModules }: { includeModules: boolean }) => {
   const framework = useContext(UNSAFE_FrameworkContext);
   if (!framework) return null;
 
@@ -105,6 +105,9 @@ const DashboardImports = () => {
   while (route && !framework.routeModules[route.id]) {
     for (const href of route.imports ?? []) {
       imports.add(href);
+    }
+    if (includeModules && /^\/assets\/[\w.-]+\.js$/.test(route.module)) {
+      imports.add(route.module);
     }
     route = route.parentId ? routes[route.parentId] : undefined;
   }
@@ -130,6 +133,8 @@ const Login = () => {
     dashboard &&
     ((passwordStarted && saveData === false) ||
       (fetcher.state === 'submitting' && !saveData));
+  const preloadModules =
+    fetcher.state === 'submitting' && saveData === false && navigator.onLine;
   const openingDashboard =
     fetcher.state === 'loading' &&
     navigation.location?.pathname === '/dashboard';
@@ -153,7 +158,9 @@ const Login = () => {
                 Dashboard
               </Link>
             )}
-            {(preloadDashboard || openingDashboard) && <DashboardImports />}
+            {(preloadDashboard || openingDashboard) && (
+              <DashboardImports includeModules={preloadModules} />
+            )}
             {state?.passwordUpdated && (
               <p role="status" className="mb-4 text-center text-sm">
                 Password updated. Sign in with your new password.
