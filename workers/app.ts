@@ -27,6 +27,7 @@ import {
   sharingResponse,
 } from '~/lib/sharing-paths';
 import { retryMissingAsset } from './asset-retry';
+import { loginExperience } from './login-experience';
 
 export { PresenceRoom } from './presence-room';
 
@@ -189,6 +190,10 @@ export default {
       url.host = new URL(marketingOrigin).host;
       url.port = '';
       return Response.redirect(url.href, 301);
+    }
+
+    if (url.pathname === '/api/diagnostics/login') {
+      return loginExperience(request, url);
     }
 
     if (/^\/api\/marketing\/(entry|signup|sales)$/.test(url.pathname)) {

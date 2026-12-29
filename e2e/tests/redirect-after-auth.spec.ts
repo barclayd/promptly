@@ -89,7 +89,9 @@ test('default login opens the dashboard without reloading across a deploy', asyn
   await expect(
     page.getByRole('button', { name: 'Toggle sidebar' }),
   ).toBeVisible();
-  expect(posts).toEqual(['/login.data']);
+  expect(posts.filter((path) => path !== '/api/diagnostics/login')).toEqual([
+    '/login.data',
+  ]);
   expect(requested).not.toContain(ROUTES.dashboard);
   expect(requested.filter((url) => url === '/dashboard.data')).toHaveLength(1);
 });

@@ -58,6 +58,18 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
   };
 };
 
+// Two frames approximate a paint after commit. No event carries page data.
+const dashboardMounted = (node: HTMLDivElement | null) => {
+  if (!node) return;
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      if (node.isConnected && !document.hidden)
+        window.dispatchEvent(new Event('promptly:dashboard'));
+    });
+  });
+  return () => cancelAnimationFrame(frame);
+};
+
 export default function Home() {
   const { latestComposer } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,7 +80,7 @@ export default function Home() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div ref={dashboardMounted} className="flex flex-1 flex-col">
       <div className="@container/main flex flex-1 flex-col gap-2">
         <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
           <div className="px-4 lg:px-6">
