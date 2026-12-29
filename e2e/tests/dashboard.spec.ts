@@ -19,6 +19,10 @@ test('dashboard reads use current workspace membership for both loaders', async 
       await applyAuthoringFixtureMigration(db, name);
     }
     await db.batch([
+      db.prepare(`INSERT INTO user_state (id, user_id, key, value) VALUES
+        ('tool', 'alice', 'signup-tool', '/tools/prompt-diff'),
+        ('entry', 'alice', 'signup-source', '{}'),
+        ('onboarding', 'alice', 'onboarding-completed', '1')`),
       db.prepare(`INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES
         ('primary', 'workspace', 'alice', 'owner', 1),
         ('secondary', 'foreign', 'alice', 'member', 2)`),
@@ -30,6 +34,9 @@ test('dashboard reads use current workspace membership for both loaders', async 
     expect(first?.org.organizationId).toBe('workspace');
     expect(first?.composer?.content).toBe('<p>Hello</p>');
     expect(first?.root[1].results).toEqual([{ count: 2 }]);
+    expect(first?.root[5].results).toEqual([
+      { key: 'onboarding-completed', value: '1' },
+    ]);
 
     const second = await getDashboardData(db, 'alice', 'foreign');
     expect(second?.org.memberRole).toBe('member');

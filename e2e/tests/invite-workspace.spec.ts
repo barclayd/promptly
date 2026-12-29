@@ -17,6 +17,7 @@ import {
 } from '../fixtures/social-auth';
 
 const seedInvites = async (db: D1Database, teams = ['team']) => {
+  await applyAuthoringFixtureMigration(db, '0017_add_user_state_table.sql');
   await applyAuthoringFixtureMigration(db, '0011_add_subscription_table.sql');
   await applyAuthoringFixtureMigration(
     db,
@@ -53,6 +54,18 @@ const seedInvites = async (db: D1Database, teams = ['team']) => {
   }
 };
 
+const toolCookie = (tool = 'prompt-diff') =>
+  `promptly_entry=organic:/guides:${Math.floor(Date.now() / 1000) + 3600}:/tools/${tool}`;
+
+const signupTools = async (db: D1Database) =>
+  (
+    await db
+      .prepare(`SELECT s.value FROM user_state s JOIN user u ON u.id = s.user_id
+    WHERE s.key = 'signup-tool' AND u.email = ?`)
+      .bind(socialAuthEmail)
+      .all()
+  ).results;
+
 const memberships = async (db: D1Database) =>
   (
     await db
@@ -81,6 +94,7 @@ test('email sign-up through an invite only creates the invited membership', asyn
       ...route,
       request: new Request(url, {
         method: 'POST',
+        headers: { cookie: toolCookie(), Origin: socialAuthOrigin },
         body: new URLSearchParams({
           intent: 'signup',
           name: 'Teammate',
@@ -92,6 +106,7 @@ test('email sign-up through an invite only creates the invited membership', asyn
     expect(response).toBeInstanceOf(Response);
     if (!(response instanceof Response))
       throw new Error('Invite sign-up failed');
+    expect(await signupTools(db)).toEqual([{ value: '/tools/prompt-diff' }]);
     expect(await memberships(db)).toEqual([
       { organization_id: 'team', role: 'admin' },
     ]);
@@ -102,7 +117,13 @@ test('email sign-up through an invite only creates the invited membership', asyn
 test('a verified social sign-up follows only the invite in the link', async () => {
   await withSocialAuth(async ({ context, db, callback }) => {
     await seedInvites(db, ['other', 'team']);
-    const signIn = await callback('google', '/invite/team-invite');
+    const signIn = await callback(
+      'google',
+      '/invite/team-invite',
+      true,
+      toolCookie(),
+    );
+    expect(await signupTools(db)).toEqual([{ value: '/tools/prompt-diff' }]);
     const url = new URL(signIn.headers.get('Location') ?? '', socialAuthOrigin);
     const response = await completeOAuth({
       context,
@@ -123,7 +144,13 @@ test('a verified social sign-up follows only the invite in the link', async () =
         SELECT 'trial', id, 'pro', 'trialing', 1, 1 FROM user WHERE email = ?`)
       .bind(socialAuthEmail)
       .run();
-    const next = await callback('google', '/dashboard');
+    const next = await callback(
+      'google',
+      '/dashboard',
+      true,
+      toolCookie('prompt-to-typescript'),
+    );
+    expect(await signupTools(db)).toEqual([{ value: '/tools/prompt-diff' }]);
     const nextUrl = new URL(
       next.headers.get('Location') ?? '',
       socialAuthOrigin,
@@ -178,6 +205,7 @@ test('password sign-up outside the invitation waits for the emailed link', async
       url,
       request: new Request(url, {
         method: 'POST',
+        headers: { cookie: toolCookie(), Origin: socialAuthOrigin },
         body: new URLSearchParams({
           name: 'Teammate',
           email: socialAuthEmail,
@@ -187,6 +215,7 @@ test('password sign-up outside the invitation waits for the emailed link', async
       }),
     });
     if (!(response instanceof Response)) throw new Error('Sign-up failed');
+    expect(await signupTools(db)).toEqual([{ value: '/tools/prompt-diff' }]);
     expect(await onboard(context, response)).toBeNull();
     expect(await memberships(db)).toEqual([]);
     expect(

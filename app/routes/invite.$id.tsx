@@ -241,6 +241,7 @@ export const action = async ({
 
     try {
       const signUpResponse = await auth.api.signUpEmail({
+        headers: request.headers,
         body: {
           name: result.data.name,
           email: invitationRow.email,

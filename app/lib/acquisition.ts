@@ -1,6 +1,7 @@
-import { isMarketingPath } from './marketing';
+import { isMarketingPath, type ToolPath, toolPaths } from './marketing';
 
 export const cookieName = 'promptly_entry';
+export const consentSeconds = 7 * 86400;
 const partners = {
   'github.com': 'github',
   'npmjs.com': 'npm',
@@ -58,16 +59,35 @@ export const acquisitionSource = (referrer: string, search: string) => {
 
 // The cookie is untrusted. Accept only the known channel and public path.
 // Never store query strings, free text, or the original referrer.
-export const readEntry = (cookies: string) => {
+export const readConsent = (cookies: string) => {
   const matches = cookies
     .split(';')
     .map((s) => s.trim())
     .filter((part) => part.startsWith(`${cookieName}=`));
   if (matches.length !== 1) return null;
   const value = matches[0].slice(cookieName.length + 1);
-  const [channel, path, rest] = value.split(':');
+  const [channel, path, expiry, candidate, extra] = value.split(':');
   const source = channels.find((name) => name === channel);
-  return source && isMarketingPath(path) && rest === undefined
-    ? { source, path }
-    : null;
+  if (!source || !isMarketingPath(path) || extra !== undefined) return null;
+
+  // Older preferences only cover the entry and workspace measurement.
+  const entry = { source, path };
+  if (expiry === undefined) return { entry, expires: null, tool: null };
+  const expires = Number(expiry);
+  const now = Math.floor(Date.now() / 1000);
+  if (
+    !/^\d{10}$/.test(expiry) ||
+    expires <= now ||
+    expires > now + consentSeconds
+  )
+    return null;
+  const tool = toolPaths.find((item) => item === candidate);
+  if (candidate !== undefined && !tool) return null;
+  return { entry, expires, tool: tool ?? null };
 };
+
+export const readEntry = (cookies: string) =>
+  readConsent(cookies)?.entry ?? null;
+
+export const readSignupTool = (cookies: string): ToolPath | null =>
+  readConsent(cookies)?.tool ?? null;

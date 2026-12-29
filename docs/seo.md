@@ -27,10 +27,30 @@ Worker logs count `marketing_entry` at opt-in, `marketing_signup` on a signup li
 Run the aggregate report with the appropriate D1 binding. Use `--local` for development.
 
 ```sh
-bunx wrangler d1 execute promptly --remote --file=scripts/organic-activation.sql
+bunx wrangler d1 execute promptly --remote --json --command="$(cat scripts/organic-activation.sql)"
 ```
 
 Each attributed workspace counts once after seven complete days. Activation means at least one published prompt version in that workspace within the first seven days, by any member. Exclude staff QA accounts in the query before interpreting results. Report the sample size. Missing consent, invitation flows and deleted accounts can leave gaps. Never join a search query to an individual account.
+
+## Tool signups and first publishes
+
+Run the read-only aggregate query from the app repository for the Monday SEO report.
+
+```sh
+bunx wrangler d1 execute promptly --remote --json --command="$(cat scripts/tool-activation.sql)"
+```
+
+Tracking started partway through 29 December 2026 UTC. New opt-ins allow the existing cookie to remember the first tool used or signed up from before its original seven-day expiry. Editing a field, changing an option, activating a tool button or following a signup link on a tool counts. Opening a page alone does not. The cookie retains the original source and opt-in page. We never save field contents. Older preferences only cover the existing workspace measurement.
+
+The account creation hook saves one tool path in private `signup-tool` state with the signup time. This includes invited accounts when the cookie is present. The report counts each new user once and checks `prompt_version.published_by` across workspaces from signup up to, but excluding, 168 hours later. A teammate publishing, saving a draft or logging in cannot trigger this outcome. Accounts without a recorded tool are outside the report. Consent, blocked cookies, cross-device signups and deletions limit coverage.
+
+Expect 32 aggregate rows, covering eight tools for the latest and previous seven and 28 complete UTC days. Report the following for each tool.
+
+* **Signups** for `signup_from` through `signup_through`.
+* **First publishers / eligible signups** and the percentage for `cohort_from` through `cohort_through`. These signup dates are shifted seven days earlier so every user has had the same opportunity to publish.
+* **Changes** in counts and percentage points only when both corresponding coverage fields are full. Label partial periods and show missing data or a rate with no eligible users as unavailable. Include small sample sizes.
+
+Keep tool results separate from workspace activation, Search Console clicks and signup link clicks. Never sum overlapping windows. Report only aggregates. If a window is missing or the query fails, report the gap and continue the remaining checks.
 
 ## Decide what to change
 
