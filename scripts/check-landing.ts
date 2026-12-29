@@ -211,6 +211,55 @@ try {
   }
   await checkGuideFontSwap(desktop);
   await desktop.close();
+
+  // Exercise a missing nested import and a failed dynamic entry separately.
+  // Keep the retry pending until the visitor opens the native details element.
+  for (const script of ['navigation', 'entry.client']) {
+    const page = await browser.newPage({
+      baseURL: preview,
+      viewport: { width: 390, height: 844 },
+    });
+    let documents = 0;
+    let attempts = 0;
+    const errors: string[] = [];
+    const resume = Promise.withResolvers<void>();
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/*', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== preview) return route.abort();
+      if (request.isNavigationRequest()) documents++;
+      if (url.pathname.startsWith(`/assets/${script}-`))
+        return route.fulfill({ status: 404, body: 'Missing module' });
+      if (url.pathname.startsWith('/assets/retry/start-')) {
+        attempts++;
+        await resume.promise;
+      }
+      return route.continue();
+    });
+    const url = '/guides?source=test#preferences';
+    try {
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.getByText('Analytics preferences', { exact: true }).click();
+      const consent = page.locator('footer details input');
+      await expect(consent).toBeDisabled();
+      resume.resolve();
+      await expect(consent).toBeEnabled({ timeout: 15000 });
+      await expect(consent).toBeVisible();
+      await expect(consent).not.toBeChecked();
+      assert.equal(page.url(), preview + url);
+      assert.equal(documents, 1);
+      assert.equal(attempts, 1);
+      await page.getByRole('button', { name: 'Open menu' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      assert.deepEqual(errors, []);
+      console.log(`Recovered missing ${script} without reloading`);
+    } finally {
+      resume.resolve();
+      await page.close();
+    }
+  }
+
   const errors: string[] = [];
   const titles = new Set<string>();
   const targets = new Set<string>();
@@ -219,8 +268,17 @@ try {
   // the same public stylesheet and font once, including during hydration.
   const requests: string[] = [];
   mobile.on('request', (request) => {
+    if (request.url().startsWith(`${preview}/assets/retry/`))
+      errors.push(`Unexpected startup retry: ${request.url()}`);
     if (['stylesheet', 'font'].includes(request.resourceType()))
       requests.push(new URL(request.url()).pathname);
+  });
+  mobile.on('requestfailed', (request) => {
+    if (
+      request.resourceType() === 'script' &&
+      request.url().startsWith(preview)
+    )
+      errors.push(`${request.failure()?.errorText} ${request.url()}`);
   });
   mobile.on('pageerror', (error) => errors.push(error.message));
   mobile.on('response', (response) => {
@@ -393,6 +451,7 @@ try {
     requests.length = 0;
     await mobile.goto(path);
     await expect(mobile).toHaveTitle(title);
+    await expect(mobile.locator('footer details input')).toBeEnabled();
     if (path !== '/') await checkInitialLayout(mobile, path);
     if (path === '/') {
       for (const page of [staticPage, mobile]) {

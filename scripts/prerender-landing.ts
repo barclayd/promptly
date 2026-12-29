@@ -9,6 +9,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import Beasties, { type Options } from 'beasties';
 import { marketingOrigin, marketingPaths } from '../app/lib/marketing';
+import { publicStartup } from './public-startup';
 import { buildPublicStyles, interFaces } from './public-styles';
 import { renderResourceCards } from './resource-cards';
 
@@ -183,12 +184,15 @@ const publicAssets = async (pages: Awaited<ReturnType<typeof render>>[]) => {
     flag: 'wx',
   });
 
+  const guardStartup = await publicStartup(output);
   for (const { path, filename, html } of pages) {
     // Beasties cannot resolve Inter through Tailwind's font variable.
     const faces = interFaces(font, path === '/' ? 'optional' : 'swap');
     await writeFile(
       output + filename,
-      updateReferences(html).replace('<style>', `<style>${faces}`),
+      await guardStartup(
+        updateReferences(html).replace('<style>', `<style>${faces}`),
+      ),
     );
   }
 };

@@ -986,11 +986,7 @@ The application is split across two Cloudflare services:
 
 ## Quick Deploy (Both Services)
 
-Run the checks below and build the Worker and Pages export from the same commit. Cloudflare Workers Builds deploys the Worker when the pull request merges to main. Verify the production build, then upload the matching static export to Pages.
-
-```bash
-bunx wrangler pages deploy build/landing-pages --project-name=promptly-landing-pages --branch=main
-```
+Run the checks below and build the Worker and Pages export from the same commit. Cloudflare Workers Builds deploys the Worker when the pull request merges to main. Verify the production build, then follow the Pages rollout below.
 
 ## App Deployment (Workers)
 
@@ -1032,7 +1028,23 @@ bun run scripts/check-landing.ts
 
 ### Landing Page Files
 
-The export recreates `build/landing-pages/` with HTML for each public URL, a top-level 404, sitemap, robots file, favicon, manifest, fonts and hashed assets. Only deploy this generated directory. The tracked `landing-pages/` directory supplies source files for the export.
+The export recreates `build/landing-pages/` with HTML for each public URL, a top-level 404, sitemap, robots file, favicon, manifest, fonts and hashed assets. The tracked `landing-pages/` directory supplies source files for the export.
+
+Each page retries failed startup imports once using fresh module URLs under `/assets/retry/`. Healthy loads use the original URLs only. The preview checks exercise both paths.
+
+### Pages rollout
+
+Use the **clean local export** of the current production commit as `PREVIOUS`. Keep it outside the build directory or regenerate it in a separate worktree. Check the commit against the latest production deployment before starting. For a first deploy with no previous site, upload `build/landing-pages` directly.
+
+```bash
+bun scripts/stage-landing.ts "$PREVIOUS"
+bunx wrangler pages deploy build/landing-stage --project-name=promptly-landing-pages --branch=main
+
+# Confirm the new asset URLs printed above return the expected files on promptlycms.com.
+bunx wrangler pages deploy build/landing-release --project-name=promptly-landing-pages --branch=main
+```
+
+The first upload adds the new scripts, styles and fonts while serving the previous HTML. The second switches HTML and keeps the previous assets available for visitors who already received that HTML. Save the clean `build/landing-pages` export for the next rollout. Using either combined directory as input would accumulate old assets.
 
 The homepage revalidates its ETag. Fingerprinted assets and fonts are cached for a year. Check `landing-pages/_headers` before changing these rules.
 
