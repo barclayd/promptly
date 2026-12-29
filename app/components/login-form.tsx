@@ -30,6 +30,38 @@ interface LoginFormProps extends React.ComponentProps<'div'> {
   authError?: string | null;
 }
 
+// Give password managers time to submit immediately. Starting the shared
+// scripts first can queue the login response behind them on slow links.
+const watchPassword = (input: HTMLInputElement, preload: () => void) => {
+  let timer: number | undefined;
+  const warm = () => {
+    if (navigator.onLine && input.value) preload();
+  };
+  const changed = (event?: Event) => {
+    window.clearTimeout(timer);
+    if (!navigator.onLine || !input.value) return;
+    if (
+      event instanceof InputEvent &&
+      event.inputType === 'insertText' &&
+      event.data?.length === 1
+    ) {
+      preload();
+    } else {
+      timer = window.setTimeout(warm, 125);
+    }
+  };
+
+  // Autofill can finish before hydration.
+  changed();
+  input.addEventListener('input', changed);
+  input.addEventListener('change', changed);
+  return () => {
+    window.clearTimeout(timer);
+    input.removeEventListener('input', changed);
+    input.removeEventListener('change', changed);
+  };
+};
+
 export const LoginForm = ({
   className,
   fetcher,
@@ -127,16 +159,9 @@ export const LoginForm = ({
                   id="password"
                   name="password"
                   type="password"
-                  onInput={({ nativeEvent }) => {
-                    // Let paste and autofill use the normal submit path.
-                    if (
-                      navigator.onLine !== false &&
-                      nativeEvent instanceof InputEvent &&
-                      nativeEvent.inputType === 'insertText' &&
-                      nativeEvent.data?.length === 1
-                    ) {
-                      onPasswordInput?.();
-                    }
+                  ref={(input) => {
+                    if (!input || !onPasswordInput || isSubmitting) return;
+                    return watchPassword(input, onPasswordInput);
                   }}
                   autoComplete="current-password"
                   required
