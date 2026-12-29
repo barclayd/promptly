@@ -12,7 +12,7 @@ const origin = 'http://localhost:8787';
 for (const engine of [chromium, webkit, firefox]) {
   const browser = await engine.launch();
   try {
-    for (const missing of ['none', 'auth-form', 'entry.client']) {
+    for (const missing of ['none', 'auth-form', 'entry.client', 'app']) {
       const page = await browser.newPage({ baseURL: origin });
       const retry = Promise.withResolvers<void>();
       const documents: string[] = [];
@@ -26,14 +26,19 @@ for (const engine of [chromium, webkit, firefox]) {
       });
       await page.route('**/*', async (route) => {
         const request = route.request();
-        const { origin: host, pathname } = new URL(request.url());
+        const { origin: host, pathname, searchParams } = new URL(request.url());
         if (host !== origin) return route.abort();
         if (request.isNavigationRequest()) documents.push(pathname);
         if (request.method() === 'POST' && pathname.startsWith('/login'))
           submissions.push(pathname);
         if (pathname.startsWith(`/assets/${missing}-`)) {
+          if (searchParams.get('asset-retry') === '1') {
+            recovered.push(pathname);
+            return route.continue();
+          }
           blocked++;
           if (missing === 'auth-form') return route.abort('failed');
+          if (missing === 'app') return route.fulfill({ status: 503 });
           return route.fulfill({ status: 404, body: 'Missing module' });
         }
         if (pathname.startsWith('/app-retry/')) {
@@ -50,8 +55,6 @@ for (const engine of [chromium, webkit, firefox]) {
         await password.fill(TEST_USER.password);
         retry.resolve();
         await page.waitForFunction(() => '__reactRouterDataRouter' in window);
-        assert.equal(blocked > 0, missing !== 'none');
-        assert.equal(recovered.length > 0, missing !== 'none');
         await expect(email).toHaveValue(TEST_USER.email);
         await expect(password).toHaveValue(TEST_USER.password);
         await page.getByRole('button', { name: 'Login', exact: true }).click();
@@ -69,6 +72,9 @@ for (const engine of [chromium, webkit, firefox]) {
           page.getByText('System Prompt', { exact: true }).first(),
         ).toBeVisible({ timeout: 15000 });
         assert.deepEqual(documents, ['/login']);
+        assert.equal(blocked > 0, missing !== 'none');
+        assert.equal(recovered.length > 0, missing !== 'none');
+        if (missing === 'app') assert.equal(recovered.length, 1);
         assert.deepEqual(submissions, ['/login.data']);
         assert.deepEqual(errors, []);
         console.log(
