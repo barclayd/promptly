@@ -291,6 +291,12 @@ try {
         [1200, 630],
       );
     }
+    if (path === '/tools/prompt-diff') {
+      await expect(
+        staticPage.getByLabel('Original', { exact: true }),
+      ).toBeDisabled();
+      await expect(staticPage.getByText('Swap drafts')).toBeDisabled();
+    }
     targets.add(path);
     const ids = await staticPage
       .locator('[id]')
@@ -430,6 +436,13 @@ try {
           () => document.body.scrollWidth <= window.innerWidth,
         ),
         path,
+      );
+    }
+    if (path === '/tools/prompt-diff') {
+      await mobile.getByLabel('Original', { exact: true }).fill('First edit');
+      await mobile.getByText('Swap drafts').click();
+      await expect(mobile.getByLabel('Revision', { exact: true })).toHaveValue(
+        'First edit',
       );
     }
     await mobile.getByRole('button', { name: 'Open menu' }).click();

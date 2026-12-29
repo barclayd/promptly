@@ -42,7 +42,8 @@ export const renderResourceCards = async (source: string, output: string) => {
       await page.evaluate(
         async ({ path, logo }) => {
           const heading = document.querySelector('main h1');
-          const body = heading?.closest('header')?.nextElementSibling;
+          const body =
+            heading?.closest('header')?.nextElementSibling?.firstElementChild;
           if (!heading || !body)
             throw new Error(`No resource preview for ${path}`);
           document.documentElement.classList.add('dark');

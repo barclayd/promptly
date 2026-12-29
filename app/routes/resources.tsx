@@ -12,6 +12,7 @@ import {
 import { Research } from '~/components/workbench/research';
 import { Templates } from '~/components/workbench/templates';
 import { Local, Next, row } from '~/components/workbench/ui';
+import { useHydrated } from '~/hooks/use-hydrated';
 import {
   type ComparisonPath,
   marketingMeta,
@@ -114,6 +115,7 @@ export const meta = ({ location }: Route.MetaArgs) => {
 };
 
 const Resources = () => {
+  const ready = useHydrated();
   const path = useLocation().pathname as ResourcePath;
   const { title, description } = data[path];
   const tool = path in tools ? tools[path as ToolPath] : null;
@@ -188,13 +190,20 @@ const Resources = () => {
                 {description}
               </p>
             </header>
-            {tool ? (
-              <tool.render />
-            ) : comparison ? (
-              <Comparison path={path as ComparisonPath} />
-            ) : View ? (
-              <View />
-            ) : null}
+            <fieldset
+              disabled={!ready}
+              aria-busy={!ready}
+              aria-label={title}
+              className="min-w-0"
+            >
+              {tool ? (
+                <tool.render />
+              ) : comparison ? (
+                <Comparison path={path as ComparisonPath} />
+              ) : View ? (
+                <View />
+              ) : null}
+            </fieldset>
             {path === '/tools' ? (
               <Next
                 title="Already have prompts in code?"
