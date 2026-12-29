@@ -12,10 +12,6 @@ import { isValidRedirectPath } from './redirect';
 
 type Database = Record<string, string>;
 
-// Module-level cache: betterAuth instances are stateless config objects,
-// safe to reuse across requests per Cloudflare's guidance.
-let cachedSecret: string | null = null;
-
 // OAuth also trusts the provider's origin. A recovery link must always
 // return to this app's password form, even for direct API requests.
 export const getRecoveryLink = (url: string) => {
@@ -48,7 +44,7 @@ const sendRecoveryEmail = async (key: string, email: string, url: string) => {
   }
 };
 
-const createAuth = (ctx: Readonly<RouterContextProvider>) => {
+const createAuth = (ctx: Readonly<RouterContextProvider>, joins: boolean) => {
   const baseURL = ctx.get(cloudflareContext).env.BETTER_AUTH_URL;
   const resendApiKey = ctx.get(cloudflareContext).env.RESEND_API_KEY;
 
@@ -157,6 +153,7 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
       database: {
         // ponytail: 1.7 introspects sqlite_master on boot; D1 rejects it with SQLITE_AUTH.
         validateSchema: false,
+        joins,
       },
     },
     plugins: [
@@ -324,16 +321,22 @@ const createAuth = (ctx: Readonly<RouterContextProvider>) => {
   });
 };
 
-let cachedAuth: ReturnType<typeof createAuth> | null = null;
+const cacheAuth = (joins: boolean) => {
+  let cached:
+    | { secret: string; auth: ReturnType<typeof createAuth> }
+    | undefined;
 
-export const getAuth = (ctx: Readonly<RouterContextProvider>) => {
-  const secret = ctx.get(cloudflareContext).env.BETTER_AUTH_SECRET;
-
-  if (cachedAuth && cachedSecret === secret) {
-    return cachedAuth;
-  }
-
-  cachedAuth = createAuth(ctx);
-  cachedSecret = secret;
-  return cachedAuth;
+  return (ctx: Readonly<RouterContextProvider>) => {
+    const secret = ctx.get(cloudflareContext).env.BETTER_AUTH_SECRET;
+    if (!cached || cached.secret !== secret) {
+      cached = { secret, auth: createAuth(ctx, joins) };
+    }
+    return cached.auth;
+  };
 };
+
+export const getAuth = cacheAuth(false);
+
+// Fetch the user and linked accounts together only for password login.
+// Organisation joins read every member before applying the requested limit.
+export const getLoginAuth = cacheAuth(true);
