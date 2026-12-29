@@ -6,6 +6,7 @@ import { D1Dialect } from 'kysely-d1';
 import type { RouterContextProvider } from 'react-router';
 import { cloudflareContext } from '~/context';
 import { trialStripe } from '~/plugins/trial-stripe';
+import { recordLoginQuery } from './login-timing.server';
 import { getActiveOrganization } from './org.server';
 import { hashPassword, verifyPassword } from './password.server';
 import { isValidRedirectPath } from './redirect';
@@ -146,6 +147,7 @@ const createAuth = (ctx: Readonly<RouterContextProvider>, joins: boolean) => {
           database: db,
         }),
         plugins: [new CamelCasePlugin()],
+        log: joins ? recordLoginQuery : undefined,
       }),
       type: 'sqlite',
     },

@@ -20,6 +20,7 @@ import {
   submitAuthForm,
   useAuthReturnPath,
 } from '~/lib/auth-form';
+import { timePasswordLogin } from '~/lib/login-timing.server';
 import { getRedirectTarget } from '~/lib/redirect';
 import { loginSchema } from '~/lib/validations/auth';
 import type { Route } from './+types/login';
@@ -47,7 +48,9 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
 export const clientAction = submitAuthForm;
 
 export const action = async ({ request, context }: Route.ActionArgs) => {
+  const startMs = performance.now();
   const formData = await request.formData();
+  const bodyMs = performance.now() - startMs;
   const redirectTo = formData.get('redirectTo');
   const target = getRedirectTarget(redirectTo);
   const rawData = {
@@ -67,13 +70,15 @@ export const action = async ({ request, context }: Route.ActionArgs) => {
   const auth = getLoginAuth(context);
 
   try {
-    const response = await auth.api.signInEmail({
-      body: {
-        email: result.data.email,
-        password: result.data.password,
-      },
-      asResponse: true,
-    });
+    const response = await timePasswordLogin(request, startMs, bodyMs, () =>
+      auth.api.signInEmail({
+        body: {
+          email: result.data.email,
+          password: result.data.password,
+        },
+        asResponse: true,
+      }),
+    );
 
     if (response.status === 429)
       return authFormError(
