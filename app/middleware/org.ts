@@ -10,6 +10,7 @@ import { dashboardTimingContext } from '~/lib/dashboard-timing.server';
 import { isMarketingPath } from '~/lib/marketing';
 import { getActiveOrganization } from '~/lib/org.server';
 import { getRedirectTarget } from '~/lib/redirect';
+import { isPublicSharing } from '~/lib/sharing-paths';
 
 const publicRoutes = [
   '/login',
@@ -35,6 +36,9 @@ export const orgMiddleware: MiddlewareFunction<Response> = async ({
   context,
 }) => {
   if (url.pathname.startsWith('/api/mcp/external/')) return;
+  if (isPublicSharing(url.pathname)) {
+    return;
+  }
   if (isPublicRoute(url.pathname)) {
     return;
   }

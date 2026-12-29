@@ -4,6 +4,7 @@ import { getAuth } from '~/lib/auth.server';
 import { dashboardTimingContext } from '~/lib/dashboard-timing.server';
 import { isMarketingPath } from '~/lib/marketing';
 import { getRedirectTarget } from '~/lib/redirect';
+import { isPublicSharing } from '~/lib/sharing-paths';
 
 const publicRoutes = [
   '/login',
@@ -28,6 +29,10 @@ export const authMiddleware: MiddlewareFunction<Response> = async ({
   context,
 }) => {
   if (url.pathname.startsWith('/api/mcp/external/')) return;
+  if (isPublicSharing(url.pathname)) {
+    context.set(sessionContext, null);
+    return;
+  }
   // Create auth instance ONCE and cache in context
   const timing = context.get(dashboardTimingContext);
   timing?.mark('authMs');

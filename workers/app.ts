@@ -19,6 +19,13 @@ import {
   getPresenceDocumentId,
   isTrustedPresenceOrigin,
 } from '~/lib/presence-auth.server';
+import { challengeFeed, recordReplyVote } from '~/lib/reply-votes.server';
+import { cleanupReviews } from '~/lib/sharing.server';
+import {
+  isPublicSharing,
+  sharingOrigin,
+  sharingResponse,
+} from '~/lib/sharing-paths';
 import { retryMissingAsset } from './asset-retry';
 
 export { PresenceRoom } from './presence-room';
@@ -168,6 +175,7 @@ export default {
   scheduled: async (_controller, env, ctx) => {
     ctx.waitUntil(maintainAuthoring(env));
     ctx.waitUntil(cleanupMcpTestRuns(env.promptly));
+    ctx.waitUntil(cleanupReviews(env.promptly));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -187,6 +195,15 @@ export default {
       return marketingEvent(request, url.pathname);
     }
 
+    if (
+      url.pathname === '/api/challenge/feed.xml' &&
+      ['GET', 'HEAD'].includes(request.method)
+    )
+      return challengeFeed();
+    if (url.pathname.startsWith('/api/challenge/')) {
+      return recordReplyVote(request, env.promptly);
+    }
+
     // Reject bot/security probes early to save CPU
     if (PROBE_PATTERNS.some((p) => url.pathname.includes(p))) {
       return new Response('Not Found', { status: 404 });
@@ -202,9 +219,8 @@ export default {
       return handleMcpOAuth(request, env, ctx);
     }
 
-    // The app subdomain has no SEO value — every page is auth-gated or a
-    // login wall, and `/` redirects to the marketing site. Tell crawlers to
-    // deindex everything so ranking authority consolidates on the bare domain.
+    // App pages default to noindex. Only the moderated collection routes
+    // can opt in to indexing below, after the handler succeeds.
     // Headers (not <meta>) keep this invisible to the prerender pipeline that
     // builds the static landing page deployed to promptlycms.com.
     const isAppHost = url.hostname.startsWith('app.');
@@ -222,6 +238,12 @@ export default {
     // Public documents live on Pages, including the policies previously
     // linked relative to the sign-up and login routes.
     if (isAppHost && (request.method === 'GET' || request.method === 'HEAD')) {
+      if (url.pathname === '/robots.txt') {
+        return new Response(
+          `User-agent: *\nDisallow: /api/\nSitemap: ${sharingOrigin}/collections/sitemap.xml\n`,
+          { headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+        );
+      }
       const path = url.pathname.replace(/\/+$/, '');
       if (
         path === '/terms-and-conditions' ||
@@ -268,6 +290,13 @@ export default {
       response = await requestHandler(request, context);
     } finally {
       timing?.finish(response?.status ?? 500);
+    }
+
+    if (
+      isPublicSharing(url.pathname) ||
+      /^\/sharing(?:\/|\.data$|$)/.test(url.pathname)
+    ) {
+      return sharingResponse(url.pathname, response, request.method);
     }
 
     // Add edge caching ONLY for the landing page

@@ -172,7 +172,9 @@ const GuideIndex = () => {
             Try the <a href={draftingExampleUrl}>reply editor</a> in your
             browser or{' '}
             <a href={composerExampleUrl}>assemble an email in TypeScript</a>{' '}
-            with Bun.
+            with Bun. Explore the <a href="/tools">free prompt tools</a>,{' '}
+            <a href="/templates">application templates</a> and{' '}
+            <a href="/compare">prompt management comparisons</a>.
           </p>
         </div>
       </div>

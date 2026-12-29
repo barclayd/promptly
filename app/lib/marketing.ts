@@ -11,6 +11,43 @@ export const guidePaths = [
 
 export type GuidePath = (typeof guidePaths)[number];
 
+export const toolPaths = [
+  '/tools/prompt-cost-calculator',
+  '/tools/model-cost-comparison',
+  '/tools/prompt-diff',
+  '/tools/prompt-variable-validator',
+  '/tools/prompt-to-typescript',
+  '/tools/json-schema-builder',
+  '/tools/mcp-config-generator',
+  '/tools/prompt-version-history',
+] as const;
+
+export const comparisonPaths = [
+  '/compare/langfuse',
+  '/compare/promptlayer',
+  '/compare/langsmith',
+  '/compare/humanloop-alternatives',
+  '/compare/notion',
+  '/compare/google-sheets',
+  '/compare/migrate-hardcoded-prompts',
+  '/compare/prompt-management-tools',
+] as const;
+
+export const resourcePaths = [
+  '/tools',
+  ...toolPaths,
+  '/templates',
+  '/challenge',
+  '/research',
+  '/compare',
+  ...comparisonPaths,
+] as const;
+export type ResourcePath = (typeof resourcePaths)[number];
+export type ToolPath = (typeof toolPaths)[number];
+export type ComparisonPath = (typeof comparisonPaths)[number];
+export const isResourcePath = (path: string): path is ResourcePath =>
+  resourcePaths.some((item) => item === path);
+
 export const marketingPaths = [
   '/',
   '/contact',
@@ -19,6 +56,7 @@ export const marketingPaths = [
   '/terms',
   '/guides',
   ...guidePaths,
+  ...resourcePaths,
 ] as const;
 
 export type MarketingPath = (typeof marketingPaths)[number];
@@ -67,3 +105,6 @@ export const marketingMeta = ({
     { name: 'twitter:image', content: image },
   ];
 };
+
+export const resourcePreview = (path: ResourcePath) =>
+  `/social/${path.slice(1).replaceAll('/', '-')}.png`;

@@ -23,6 +23,7 @@ import type { loader as snippetLoader } from '~/routes/snippets.snippetId';
 const SECTIONS = [
   { name: 'Analytics', path: '/analytics' },
   { name: 'Team', path: '/team' },
+  { name: 'Sharing', path: '/sharing' },
   { name: 'Prompts', path: '/prompts' },
   { name: 'Snippets', path: '/snippets' },
   { name: 'Settings', path: '/settings' },
