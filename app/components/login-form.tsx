@@ -25,6 +25,7 @@ type ActionData = {
 
 interface LoginFormProps extends React.ComponentProps<'div'> {
   fetcher: FetcherWithComponents<ActionData>;
+  onPasswordInput?: () => void;
   redirectTo?: string | null;
   authError?: string | null;
 }
@@ -32,6 +33,7 @@ interface LoginFormProps extends React.ComponentProps<'div'> {
 export const LoginForm = ({
   className,
   fetcher,
+  onPasswordInput,
   redirectTo,
   authError,
   ...props
@@ -125,6 +127,16 @@ export const LoginForm = ({
                   id="password"
                   name="password"
                   type="password"
+                  onInput={({ nativeEvent }) => {
+                    // Let paste and autofill use the normal submit path.
+                    if (
+                      nativeEvent instanceof InputEvent &&
+                      nativeEvent.inputType === 'insertText' &&
+                      nativeEvent.data?.length === 1
+                    ) {
+                      onPasswordInput?.();
+                    }
+                  }}
                   autoComplete="current-password"
                   required
                 />

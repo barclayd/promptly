@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import {
   data,
   Link,
@@ -121,9 +121,11 @@ const Login = () => {
   const { state } = useLocation();
   const redirectTo = useAuthReturnPath(searchParams.get('redirectTo'));
   const dashboard = getRedirectTarget(redirectTo) === '/dashboard';
-  const submitting =
+  const [passwordStarted, setPasswordStarted] = useState(false);
+  // Keep the submit fallback for autofill and late route discovery.
+  const preloadDashboard =
     dashboard &&
-    fetcher.state === 'submitting' &&
+    (passwordStarted || fetcher.state === 'submitting') &&
     !(navigator as Navigator & { connection?: { saveData?: boolean } })
       .connection?.saveData;
   const openingDashboard =
@@ -149,7 +151,7 @@ const Login = () => {
                 Dashboard
               </Link>
             )}
-            {(submitting || openingDashboard) && <DashboardImports />}
+            {(preloadDashboard || openingDashboard) && <DashboardImports />}
             {state?.passwordUpdated && (
               <p role="status" className="mb-4 text-center text-sm">
                 Password updated. Sign in with your new password.
@@ -157,6 +159,7 @@ const Login = () => {
             )}
             <LoginForm
               fetcher={fetcher}
+              onPasswordInput={() => setPasswordStarted(true)}
               redirectTo={redirectTo}
               authError={searchParams.get('error')}
             />
