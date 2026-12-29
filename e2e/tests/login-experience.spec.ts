@@ -149,11 +149,23 @@ test('a failed dashboard load can retry without posting the password again', asy
   await expect
     .poll(() => reports)
     .toEqual([['unavailable', expect.any(Number), expect.any(Number), -1]]);
-  const document = page.waitForRequest(
-    (req) => req.isNavigationRequest() && req.url().endsWith('/dashboard'),
-  );
+  const navigations: string[] = [];
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) navigations.push(request.method());
+  });
+  await page.context().setOffline(true);
+  try {
+    await expect(page.getByRole('alert')).toContainText('You’re offline');
+    await expect(retry).toHaveCount(0);
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await expect(retry).toHaveAttribute('href', '/dashboard');
+  expect(navigations).toEqual([]);
   await retry.press('Enter');
-  expect((await document).method()).toBe('GET');
+  await expect(page).toHaveURL('/dashboard');
   await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  expect(navigations).toEqual(['GET']);
   expect(submissions).toBe(1);
+  expect(reports).toHaveLength(1);
 });
