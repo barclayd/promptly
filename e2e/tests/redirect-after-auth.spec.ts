@@ -97,12 +97,14 @@ test('default login opens the dashboard without reloading across a deploy', asyn
 for (const scenario of [
   'typing',
   'autofill',
+  'invalid password',
   'offline',
+  'offline submit',
   'save data',
   'unknown connection',
   'settings',
 ]) {
-  test(`login waits for authentication to load the dashboard route and data (${scenario})`, async ({
+  test(`login waits for authentication to run dashboard scripts and load data (${scenario})`, async ({
     page,
   }) => {
     // The dev server has no production chunks. Supply their names in the manifest.
@@ -111,12 +113,16 @@ for (const scenario of [
     const dashboard = '/assets/dashboard-abcdefgh.js';
     for (const asset of [sidebar, tabs, dashboard]) {
       await page.route(`**${asset}`, (route) =>
-        route.fulfill({ contentType: 'text/javascript', body: 'export {}' }),
+        route.fulfill({
+          contentType: 'text/javascript',
+          body: 'window.dashboardRan = true',
+        }),
       );
     }
     const gate = Promise.withResolvers<void>();
     await page.route('**/login.data*', async (route) => {
       await gate.promise;
+      if (scenario === 'invalid password') return route.continue();
       await route.abort('failed');
     });
     const requested: string[] = [];
@@ -126,6 +132,9 @@ for (const scenario of [
         requested.push(path);
     });
     await page.addInitScript((scenario) => {
+      if (scenario === 'offline submit') {
+        Object.defineProperty(navigator, 'onLine', { value: false });
+      }
       Object.defineProperty(navigator, 'connection', {
         value:
           scenario === 'unknown connection'
@@ -168,33 +177,48 @@ for (const scenario of [
     }
     if (scenario === 'autofill') {
       await password.fill(TEST_USER.password);
+    } else if (scenario === 'invalid password') {
+      await password.fill('wrong-password');
     } else {
       await password.pressSequentially(TEST_USER.password);
     }
-    const expected =
+    const shared =
       scenario === 'settings' || scenario === 'save data'
         ? []
         : [sidebar, tabs];
     await expect
       .poll(() => requested.toSorted())
-      .toEqual(scenario === 'typing' ? expected : []);
+      .toEqual(scenario === 'typing' ? shared : []);
     if (scenario === 'offline') {
       await page.context().setOffline(false);
       await page.waitForFunction(() => navigator.onLine);
     }
+    const expected = [
+      'typing',
+      'autofill',
+      'offline',
+      'invalid password',
+    ].includes(scenario)
+      ? [dashboard, ...shared]
+      : shared;
+    const dashboardRan = () => page.evaluate(() => 'dashboardRan' in window);
     try {
       await Promise.all([
         page.waitForRequest('**/login.data*'),
         page.getByRole('button', { name: 'Login', exact: true }).click(),
       ]);
       await expect.poll(() => requested.toSorted()).toEqual(expected);
+      expect(await dashboardRan()).toBe(false);
     } finally {
       gate.resolve();
     }
     await expect(page.getByRole('alert')).toContainText(
-      'Check your connection',
+      scenario === 'invalid password'
+        ? 'Invalid email or password'
+        : 'Check your connection',
     );
     expect(requested.toSorted()).toEqual(expected);
+    expect(await dashboardRan()).toBe(false);
   });
 }
 
