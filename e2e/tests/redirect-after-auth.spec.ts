@@ -94,7 +94,13 @@ test('default login opens the dashboard without reloading across a deploy', asyn
   expect(requested.filter((url) => url === '/dashboard.data')).toHaveLength(1);
 });
 
-for (const scenario of ['typing', 'autofill', 'save data', 'settings']) {
+for (const scenario of [
+  'typing',
+  'autofill',
+  'offline',
+  'save data',
+  'settings',
+]) {
   test(`login waits for authentication to load the dashboard route and data (${scenario})`, async ({
     page,
   }) => {
@@ -154,6 +160,10 @@ for (const scenario of ['typing', 'autofill', 'save data', 'settings']) {
     const password = page.locator('#password');
     await password.focus();
     expect(requested).toEqual([]);
+    if (scenario === 'offline') {
+      await page.context().setOffline(true);
+      await page.waitForFunction(() => !navigator.onLine);
+    }
     if (scenario === 'autofill') {
       await password.fill(TEST_USER.password);
     } else {
@@ -166,6 +176,10 @@ for (const scenario of ['typing', 'autofill', 'save data', 'settings']) {
     await expect
       .poll(() => requested.toSorted())
       .toEqual(scenario === 'typing' ? expected : []);
+    if (scenario === 'offline') {
+      await page.context().setOffline(false);
+      await page.waitForFunction(() => navigator.onLine);
+    }
     try {
       await Promise.all([
         page.waitForRequest('**/login.data*'),

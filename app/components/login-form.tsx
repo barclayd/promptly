@@ -130,6 +130,7 @@ export const LoginForm = ({
                   onInput={({ nativeEvent }) => {
                     // Let paste and autofill use the normal submit path.
                     if (
+                      navigator.onLine !== false &&
                       nativeEvent instanceof InputEvent &&
                       nativeEvent.inputType === 'insertText' &&
                       nativeEvent.data?.length === 1
