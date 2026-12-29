@@ -995,6 +995,21 @@ Run the checks below and build the Worker and Pages export from the same commit.
 2. `bun run typecheck` - fix any type errors
 3. `bun run test:e2e` - ensure tests pass (dev server must be running)
 
+### App script recovery
+
+The production build writes an inventory of the current fingerprinted JavaScript and CSS to `build/client/app-assets.json`. On main, Workers Builds checks the previous production inventory and keeps missing files for one more release. It verifies each file against the previous SHA-256 digest before writing it. The first deployment creates the inventory. If production is unreachable, check build warnings for skipped assets. Local builds and previews use only local files.
+
+A failed startup module gets one fresh set of imports from `/app-retry/`. These scripts use the same loader stream as the original document. Keep them outside `/assets/` so the Pages export stays separate. With local end-to-end fixtures installed, test the production build in two terminals.
+
+```bash
+# Terminal 1
+bun run build
+bunx wrangler dev --local --port 8787 --var BETTER_AUTH_URL:http://localhost:8787
+
+# Terminal 2
+bun scripts/check-app-startup.ts
+```
+
 ### Manual Worker deployment
 
 Use this fallback only if the automatic deployment is unavailable.
