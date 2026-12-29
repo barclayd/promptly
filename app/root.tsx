@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type { ShouldRevalidateFunctionArgs } from 'react-router';
 import {
   isRouteErrorResponse,
@@ -313,6 +314,40 @@ const App = () => {
 
 export default App;
 
+const watchConnection = (notify: () => void) => {
+  window.addEventListener('offline', notify);
+  window.addEventListener('online', notify);
+  return () => {
+    window.removeEventListener('offline', notify);
+    window.removeEventListener('online', notify);
+  };
+};
+
+const DashboardRetry = () => {
+  const offline = useSyncExternalStore(
+    watchConnection,
+    () => navigator.onLine === false,
+    () => false,
+  );
+  return (
+    <>
+      <p role="alert" className="mt-2 text-sm text-muted-foreground">
+        {offline
+          ? 'You’re offline. Reconnect to try again.'
+          : 'Check your connection or wait a moment, then try again.'}
+      </p>
+      {!offline && (
+        <a
+          href="/dashboard"
+          className="mt-6 inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          Try again
+        </a>
+      )}
+    </>
+  );
+};
+
 export const ErrorBoundary = ({ error }: Route.ErrorBoundaryProps) => {
   const { pathname } = useLocation();
   // Gateway responses keep their status. A reset or an unreadable data
@@ -333,15 +368,7 @@ export const ErrorBoundary = ({ error }: Route.ErrorBoundaryProps) => {
           >
             Couldn’t load the dashboard
           </h1>
-          <p role="alert" className="mt-2 text-sm text-muted-foreground">
-            Check your connection or wait a moment, then try again.
-          </p>
-          <a
-            href="/dashboard"
-            className="mt-6 inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            Try again
-          </a>
+          <DashboardRetry />
         </div>
       </main>
     );
