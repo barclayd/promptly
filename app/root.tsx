@@ -203,6 +203,12 @@ export const shouldRevalidate = ({
 }: ShouldRevalidateFunctionArgs): boolean => {
   // Form actions: only revalidate for mutations that change root loader data
   if (formAction) {
+    // The login and logout redirects keep the root route mounted.
+    const path = formAction.split('?')[0];
+    if (path === '/login' || path === '/logout') {
+      return currentUrl.pathname !== nextUrl.pathname;
+    }
+
     return (
       formAction.includes('/subscription/') ||
       formAction.includes('/api/auth/') ||
