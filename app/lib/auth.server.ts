@@ -7,6 +7,7 @@ import type { RouterContextProvider } from 'react-router';
 import { cloudflareContext } from '~/context';
 import { trialStripe } from '~/plugins/trial-stripe';
 import { recordLoginQuery } from './login-timing.server';
+import { confirmDeletion, trackLogout } from './logout.server';
 import { getActiveOrganization } from './org.server';
 import { hashPassword, verifyPassword } from './password.server';
 import { isValidRedirectPath } from './redirect';
@@ -53,6 +54,7 @@ const createAuth = (ctx: Readonly<RouterContextProvider>, joins: boolean) => {
   const kvCache = ctx.get(cloudflareContext).env.AUTH_CACHE;
 
   return betterAuth({
+    hooks: { before: trackLogout },
     secondaryStorage: {
       get: async (key) => {
         const val = await kvCache.get(key);
@@ -65,6 +67,7 @@ const createAuth = (ctx: Readonly<RouterContextProvider>, joins: boolean) => {
       },
       delete: async (key) => {
         await kvCache.delete(key);
+        confirmDeletion(key);
       },
       getAndDelete: async (key) => {
         const val = await kvCache.get(key);
