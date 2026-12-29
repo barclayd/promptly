@@ -96,3 +96,31 @@ test('the diagnostic endpoint rejects untrusted or malformed events', async () =
   expect(await submit(valid, { 'Content-Type': 'text/plain' })).toBe(400);
   expect(await submit(valid, { 'Sec-GPC': '1' })).toBe(204);
 });
+
+test('a successful login redirected away from the dashboard ends the timer', async ({
+  page,
+}) => {
+  // Return a real React Router redirect from the workspace loader. The
+  // dashboard never commits, just as when the user must accept an invite.
+  await page.route('**/dashboard.data*', async (route) => {
+    const url = new URL(
+      '/onboarding/setup-workspace.data?redirectTo=%2Fsettings',
+      route.request().url(),
+    );
+    const response = await route.fetch({ url: url.href });
+    await route.fulfill({ response });
+  });
+  await page.goto('/login');
+  await page.locator('#email').fill(TEST_USER.email);
+  await page.locator('#password').fill(TEST_USER.password);
+  const diagnostics: unknown[] = [];
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === endpoint)
+      diagnostics.push(r.postDataJSON());
+  });
+  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await expect(page).toHaveURL('/settings');
+  await expect
+    .poll(() => diagnostics, { timeout: 3000 })
+    .toEqual([['interrupted', expect.any(Number), expect.any(Number), -1]]);
+});

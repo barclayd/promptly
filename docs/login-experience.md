@@ -5,7 +5,7 @@ The browser sends one best-effort operational diagnostic when a visible password
 - `elapsedMs` runs through the outcome. For `ready`, two animation frames after the dashboard commits approximate its first paint. This does not measure a click, responsiveness or completed background requests.
 - `actionMs` runs from submit through handling the login response or failure. A value of −1 means this stage had not finished.
 - `dashboardMs` is the Resource Timing duration of the dashboard data request on successful visits. A value of −1 means it was unavailable. This duration overlaps the total.
-- `rejected` covers validation and credentials. `unavailable` covers transport, service and rate-limit errors. `interrupted` includes backgrounded tabs and superseded attempts. `timeout` means the dashboard had not reported ready after 30 seconds. It does not abort sign-in.
+- `rejected` covers validation and credentials. `unavailable` covers transport, service and rate-limit errors. `interrupted` includes backgrounded tabs, superseded attempts and a different page opening in place of the dashboard, such as an invitation or email verification. `timeout` means the dashboard had not reported ready after 30 seconds. It does not abort sign-in.
 
 The client keeps timings in memory for one attempt, skips Do Not Track and Global Privacy Control, and omits credentials and referrers. The payload contains no URL, identifiers or form values. The existing Cloudflare request logs can still contain platform request metadata. Optional acquisition analytics are separate.
 

@@ -82,3 +82,18 @@ export const startLogin = () => {
 };
 
 export const currentLogin = () => pending;
+
+// The workspace loader may redirect to an invitation or email verification.
+// Check the new URL after React has committed the route and removed the form.
+export const watchLoginForm = (form: HTMLFormElement | null) => {
+  if (!form) return;
+  return () => {
+    const attempt = pending;
+    if (!attempt) return;
+    queueMicrotask(() => {
+      if (!form.isConnected && location.pathname !== '/dashboard') {
+        attempt.finish('interrupted');
+      }
+    });
+  };
+};

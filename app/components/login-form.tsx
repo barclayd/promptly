@@ -12,7 +12,7 @@ import {
   FieldSeparator,
 } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
-import { startLogin } from '~/lib/login-experience';
+import { startLogin, watchLoginForm } from '~/lib/login-experience';
 import { getRedirectTarget, isValidRedirectPath } from '~/lib/redirect';
 import { cn } from '~/lib/utils';
 
@@ -89,6 +89,7 @@ export const LoginForm = ({
       <Card className="overflow-hidden p-0">
         <CardContent className="grid p-0 md:grid-cols-2">
           <fetcher.Form
+            ref={watchLoginForm}
             onSubmit={
               getRedirectTarget(redirectTo) === '/dashboard'
                 ? startLogin
