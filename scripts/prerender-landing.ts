@@ -10,6 +10,7 @@ import { dirname } from 'node:path';
 import Beasties, { type Options } from 'beasties';
 import { marketingOrigin, marketingPaths } from '../app/lib/marketing';
 import { buildPublicStyles, interFaces } from './public-styles';
+import { renderResourceCards } from './resource-cards';
 
 // Never fetch live Pages HTML (already processed) or Vite's HMR client.
 const source = 'http://localhost:8787';
@@ -204,6 +205,7 @@ for (const name of ['_headers', 'favicon.ico', '404.html']) {
 const pages = [];
 for (const path of marketingPaths) pages.push(await render(path));
 await publicAssets(pages);
+await renderResourceCards(source, output);
 
 const urls = marketingPaths.map(
   (path) => `  <url><loc>${marketingOrigin}${path}</loc></url>`,

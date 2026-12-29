@@ -4,7 +4,7 @@ import {
   type RouteConfig,
   route,
 } from '@react-router/dev/routes';
-import { marketingPaths } from './lib/marketing';
+import { isResourcePath, marketingPaths } from './lib/marketing';
 
 export default [
   // Public landing page at root
@@ -14,9 +14,11 @@ export default [
     .map((path) =>
       route(
         path.slice(1),
-        path.startsWith('/guides')
-          ? './routes/guides.tsx'
-          : './routes/marketing.tsx',
+        isResourcePath(path)
+          ? './routes/resources.tsx'
+          : path.startsWith('/guides')
+            ? './routes/guides.tsx'
+            : './routes/marketing.tsx',
         {
           id: `marketing${path}`,
         },
@@ -88,6 +90,13 @@ export default [
   route('api/request-upgrade', './routes/api/request-upgrade.ts'),
   route('auth/social', './routes/auth/social.ts'),
 
+  route('review/:id', './routes/review.$id.tsx'),
+  route('review/:id/access', './routes/review.$id.access.ts'),
+  route('collections', './routes/collections.tsx'),
+  route('collections/sitemap.xml', './routes/collections.sitemap.ts'),
+  route('collections/:id', './routes/collections.$id.tsx'),
+  route('embed/:id/:item', './routes/embed.$id.$item.tsx'),
+  route('sharing/manage', './routes/sharing.manage.ts'),
   layout('./routes/layouts/notifications.tsx', [
     route('oauth/authorize', './routes/oauth.authorize.tsx'),
     route(
@@ -116,6 +125,8 @@ export default [
         route('analytics', './routes/analytics.tsx'),
         route('activity', './routes/activity.tsx'),
         route('team', './routes/team.tsx'),
+        route('sharing', './routes/sharing.tsx'),
+        route('sharing/copy/:id/:item', './routes/sharing.copy.tsx'),
         route('settings', './routes/settings.tsx'),
         route('settings/mcp/clients', './routes/settings.mcp-clients.tsx'),
       ]),

@@ -7,6 +7,7 @@ import {
   type GuidePath,
   type MarketingPath,
   marketingMeta,
+  type ResourcePath,
 } from '~/lib/marketing';
 import type { Route } from './+types/marketing';
 
@@ -111,15 +112,26 @@ const Privacy = () => (
       through the permissions you grant. Check the provider’s own policies
       before sharing sensitive material.
     </p>
+    <h2>Sharing and voting</h2>
+    <p>
+      Anyone with a private review link can read the shared comparison while it
+      is active. Remove customer details before sharing. Workspace admins can
+      read private votes and comments until expiry or revocation. A cookie
+      limited to the review path helps prevent repeat votes. Approved public
+      collections can be indexed and embedded on other sites. In the weekly
+      challenge, choosing a reply stays in your browser. Submitting a vote adds
+      to a count for that example and reply.
+    </p>
     <h2>Optional analytics</h2>
     <p>
       Analytics are off by default. If you opt in through Analytics preferences
       in the footer, a first-party cookie stores the public page where you opted
-      in and a broad traffic source for seven days. We use these to count visits
-      and clicks on sign-up and sales links. If you create a workspace during
-      that time, we save the source and page with your account to measure
-      whether you publish a first prompt. The measurement excludes prompt text,
-      search queries and API keys.
+      in and a traffic source for seven days. For selected sources such as
+      GitHub or n8n we store the service name. We discard full referrers and
+      campaign text. We use these to count visits and clicks on sign-up and
+      sales links. If you create a workspace during that time, we save the
+      source and page with your account to measure whether you publish a first
+      prompt. The measurement excludes prompt text, search queries and API keys.
     </p>
     <p>
       Untick the box in the footer to remove the cookie and stop future
@@ -168,7 +180,10 @@ const Terms = () => (
   </>
 );
 
-type ArticlePath = Exclude<MarketingPath, '/' | '/guides' | GuidePath>;
+type ArticlePath = Exclude<
+  MarketingPath,
+  '/' | '/guides' | GuidePath | ResourcePath
+>;
 const articles = {
   '/contact': {
     title: 'Contact Promptly',

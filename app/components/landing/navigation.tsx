@@ -52,6 +52,11 @@ const homepageLinks = [
 ];
 const publicLinks = [
   {
+    label: 'Tools',
+    href: '/tools',
+    description: 'Compare prompts, costs and schemas',
+  },
+  {
     label: 'Example',
     href: '/#example',
     description: 'Compare a draft and a published prompt',

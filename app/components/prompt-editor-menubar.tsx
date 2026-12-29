@@ -1,12 +1,14 @@
 import {
   IconArrowBackUp,
   IconCopy,
+  IconGitCompare,
   IconLink,
   IconShare,
   IconTrash,
+  IconWorld,
 } from '@tabler/icons-react';
 import { useState } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation, useRouteLoaderData } from 'react-router';
 import { toast } from 'sonner';
 import { DeletePromptDialog } from '~/components/delete-prompt-dialog';
 import { DiscardDraftDialog } from '~/components/discard-draft-dialog';
@@ -26,6 +28,7 @@ import {
 import { useAuthoringDialog } from '~/hooks/use-authoring-dialog';
 import { useUndoRedo } from '~/hooks/use-undo-redo';
 import { copyText } from '~/lib/clipboard';
+import type { loader as rootLoader } from '~/root';
 
 type PromptEditorMenubarProps = {
   prompt: {
@@ -44,6 +47,8 @@ export const PromptEditorMenubar = ({
 }: PromptEditorMenubarProps) => {
   const { canUndo, canRedo, undo, redo } = useUndoRedo();
   const location = useLocation();
+  const role = useRouteLoaderData<typeof rootLoader>('root')?.memberRole;
+  const canShare = role === 'owner' || role === 'admin';
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
@@ -80,6 +85,25 @@ export const PromptEditorMenubar = ({
                 <IconCopy className="size-4" />
                 Copy Prompt ID
               </MenubarItem>
+              {canShare && (
+                <>
+                  <MenubarSeparator />
+                  <MenubarItem asChild>
+                    <Link to={`/prompts/${prompt.id}/compare`}>
+                      <IconGitCompare />
+                      Compare replies for review
+                    </Link>
+                  </MenubarItem>
+                  <MenubarItem asChild>
+                    <Link
+                      to={`/sharing?prompt=${encodeURIComponent(prompt.id)}`}
+                    >
+                      <IconWorld />
+                      Submit to a collection…
+                    </Link>
+                  </MenubarItem>
+                </>
+              )}
             </MenubarSubContent>
           </MenubarSub>
           <MenubarSeparator />

@@ -3,12 +3,14 @@ import {
   IconCheck,
   IconFileCode,
   IconGitCompare,
+  IconShare,
 } from '@tabler/icons-react';
 import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { CompareInputBar } from '~/components/compare/compare-input-bar';
 import { type RunState, VersionCard } from '~/components/compare/version-card';
 import { NoLlmApiKeysModal } from '~/components/no-llm-api-keys-modal';
+import { ReviewDialog } from '~/components/sharing/manage';
 import { Button } from '~/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { useEnabledModels } from '~/hooks/use-enabled-models';
@@ -323,7 +325,20 @@ export const CompareScreen = ({
             </div>
           </div>
         </div>
-        <div className="flex flex-none items-center max-sm:pl-10 sm:ml-auto">
+        <div className="flex max-w-full flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
+          <ReviewDialog
+            outputs={cards.flatMap((c) => {
+              const run = runState[c.key];
+              return run?.status === 'done'
+                ? [{ name: c.label, text: run.text }]
+                : [];
+            })}
+          >
+            <Button size="sm" variant="outline">
+              <IconShare />
+              Share replies
+            </Button>
+          </ReviewDialog>
           <Tabs
             value={viewMode}
             onValueChange={(v) => setViewMode(v as ViewMode)}

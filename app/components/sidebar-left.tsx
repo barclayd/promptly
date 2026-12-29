@@ -12,6 +12,7 @@ import {
   IconPuzzle,
   IconSearch,
   IconSettings,
+  IconShare,
   IconUsers,
 } from '@tabler/icons-react';
 import type * as React from 'react';
@@ -70,6 +71,11 @@ const data = {
       title: 'Team',
       url: '/team',
       icon: IconUsers,
+    },
+    {
+      title: 'Sharing',
+      url: '/sharing',
+      icon: IconShare,
     },
   ],
   navClouds: [

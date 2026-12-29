@@ -10,8 +10,10 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { chromium, expect, type Page } from '@playwright/test';
 import {
   guidePaths,
+  isResourcePath,
   marketingOrigin,
   marketingPaths,
+  resourcePreview,
 } from '../app/lib/marketing';
 
 const preview = 'http://localhost:8788';
@@ -278,6 +280,17 @@ try {
     );
     titles.add(title);
 
+    if (isResourcePath(path)) {
+      const social = resourcePreview(path);
+      await expect(
+        staticPage.locator('meta[property="og:image"]'),
+      ).toHaveAttribute('content', marketingOrigin + social);
+      const png = await readFile(output + social);
+      assert.deepEqual(
+        [png.readUInt32BE(16), png.readUInt32BE(20)],
+        [1200, 630],
+      );
+    }
     targets.add(path);
     const ids = await staticPage
       .locator('[id]')
