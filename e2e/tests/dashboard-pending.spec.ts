@@ -1,15 +1,24 @@
+import type { Page, Request } from '@playwright/test';
 import { expect, test } from '../fixtures/base';
 import { TEST_USER } from '../helpers/test-data';
 
-test('a stalled dashboard can be opened without resubmitting the password', async ({
-  page,
-}) => {
+const isCheck = (request: Request) =>
+  request.method() === 'HEAD' &&
+  new URL(request.url()).pathname === '/site.webmanifest';
+
+const withStalledDashboard = async (
+  page: Page,
+  run: (requests: string[], finish: () => void) => Promise<void>,
+) => {
   const login = Promise.withResolvers<void>();
   const dashboard = Promise.withResolvers<void>();
   const requests: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (['/login.data', '/dashboard.data', '/dashboard'].includes(path))
+    if (
+      ['/login.data', '/dashboard.data', '/dashboard'].includes(path) ||
+      isCheck(request)
+    )
       requests.push(`${request.method()} ${path}`);
   });
   await page.route('**/login.data*', async (route) => {
@@ -18,7 +27,7 @@ test('a stalled dashboard can be opened without resubmitting the password', asyn
   });
   await page.route('**/dashboard.data*', async (route) => {
     await dashboard.promise;
-    await route.abort();
+    await route.continue();
   });
 
   await page.clock.install();
@@ -43,7 +52,32 @@ test('a stalled dashboard can be opened without resubmitting the password', asyn
     await page.clock.fastForward(1500);
     await expect(link).toBeVisible();
     expect(requests).toEqual(['POST /login.data', 'GET /dashboard.data']);
+    await run(requests, dashboard.resolve);
+  } finally {
+    login.resolve();
+    dashboard.resolve();
+  }
+};
+
+test('a stalled dashboard opens after reconnecting without resubmitting the password', async ({
+  page,
+  context,
+}) => {
+  await withStalledDashboard(page, async (requests) => {
+    const link = page.getByRole('link', { name: 'Open dashboard' });
+    await context.setOffline(true);
     await link.click();
+    await expect(
+      page.getByText('Check your connection and try again.'),
+    ).toBeVisible();
+    await expect(link).toBeEnabled();
+    expect(requests).toHaveLength(2);
+    await context.setOffline(false);
+    const check = page.waitForRequest(isCheck);
+    await link.press('Enter');
+    const headers = await (await check).allHeaders();
+    expect(headers.cookie).toBeUndefined();
+    expect(headers.referer).toBeUndefined();
     await expect(page).toHaveURL('/dashboard');
     await expect(
       page.getByRole('button', { name: TEST_USER.email }),
@@ -51,10 +85,76 @@ test('a stalled dashboard can be opened without resubmitting the password', asyn
     expect(requests).toEqual([
       'POST /login.data',
       'GET /dashboard.data',
+      'HEAD /site.webmanifest',
       'GET /dashboard',
     ]);
+  });
+});
+
+test('a timed out check leaves the current request running with a manual fallback', async ({
+  page,
+}) => {
+  const check = Promise.withResolvers<void>();
+  await page.route('**/site.webmanifest', async (route) => {
+    if (!isCheck(route.request())) return route.continue();
+    await check.promise;
+    await route.abort();
+  });
+  try {
+    await withStalledDashboard(page, async (requests) => {
+      const link = page.getByRole('link', { name: 'Open dashboard' });
+      await link.click();
+      await expect(link).toBeDisabled();
+      await link.dispatchEvent('click');
+      const fallback = page.getByRole('link', { name: 'Open anyway' });
+      await expect(fallback).toBeVisible();
+      await expect(page).toHaveURL('/login');
+      expect(requests).toEqual([
+        'POST /login.data',
+        'GET /dashboard.data',
+        'HEAD /site.webmanifest',
+      ]);
+      await fallback.click();
+      await expect(page).toHaveURL('/dashboard');
+      expect(requests.slice(3)).toEqual(['GET /dashboard']);
+    });
   } finally {
-    login.resolve();
-    dashboard.resolve();
+    check.resolve();
+  }
+});
+
+test('a late connection check cannot replace a dashboard that finished loading', async ({
+  page,
+}) => {
+  const check = Promise.withResolvers<void>();
+  await page.route('**/site.webmanifest', async (route) => {
+    if (!isCheck(route.request())) return route.continue();
+    await check.promise;
+    await route.fulfill({ status: 200 });
+  });
+  try {
+    await withStalledDashboard(page, async (requests, finish) => {
+      const link = page.getByRole('link', { name: 'Open dashboard' });
+      await link.click();
+      await expect(link).toBeDisabled();
+      finish();
+      await expect(page).toHaveURL('/dashboard');
+      await expect(link).toBeHidden();
+      const response = page.waitForResponse((response) =>
+        isCheck(response.request()),
+      );
+      check.resolve();
+      await response;
+      await expect(
+        page.getByRole('button', { name: TEST_USER.email }),
+      ).toBeVisible();
+      expect(requests).toEqual([
+        'POST /login.data',
+        'GET /dashboard.data',
+        'HEAD /site.webmanifest',
+      ]);
+    });
+  } finally {
+    check.resolve();
   }
 });
