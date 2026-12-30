@@ -50,6 +50,7 @@ export const isResourcePath = (path: string): path is ResourcePath =>
 
 export const marketingPaths = [
   '/',
+  '/demo',
   '/contact',
   '/security',
   '/privacy',

@@ -19,7 +19,7 @@ export const interFaces = (font: PublicFont, display: 'optional' | 'swap') => {
 // tabs and later frames of the demos keep their styles after hydration.
 const publicSources = [
   'root.tsx',
-  'routes/{landing,guides,marketing}.tsx',
+  'routes/{landing,demo,guides,marketing}.tsx',
   'components/landing/**/*.tsx',
   'components/guides/**/*.tsx',
   'components/workbench/**/*.tsx',

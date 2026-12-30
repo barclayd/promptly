@@ -90,7 +90,7 @@ const optimise = async (html: string, path: string) => {
     .replace(
       /<link rel="modulepreload" href="\/assets\/([^"]+)"[^>]*>/g,
       (tag, name) =>
-        /^(entry\.client|jsx-runtime|root-|landing-|marketing-|guides-|chunk-)/.test(
+        /^(entry\.client|jsx-runtime|root-|landing-|demo-|marketing-|guides-|chunk-)/.test(
           name,
         ) ||
         (isHomepage && /^(framework|react-dom|navigation|tabs)-/.test(name))
@@ -199,11 +199,25 @@ const publicAssets = async (pages: Awaited<ReturnType<typeof render>>[]) => {
 
 // Do not publish old HTML, stale asset hashes or any local Wrangler state.
 await rm(output, { recursive: true, force: true });
-for (const name of ['assets', 'fonts', 'guides', 'site.webmanifest']) {
+for (const name of [
+  'assets',
+  'fonts',
+  'guides',
+  'video',
+  'studies',
+  'site.webmanifest',
+]) {
   await cp(`build/client/${name}`, `${output}/${name}`, { recursive: true });
 }
 for (const name of ['_headers', 'favicon.ico', '404.html']) {
   await cp(`landing-pages/${name}`, `${output}/${name}`);
+}
+
+// Verification belongs to the marketing host only. Never copy it to the app.
+const indexNowKey = process.env.INDEXNOW_KEY;
+if (indexNowKey) {
+  assert(/^[a-f0-9]{32}$/.test(indexNowKey), 'Invalid IndexNow key');
+  await writeFile(`${output}/${indexNowKey}.txt`, indexNowKey);
 }
 
 const pages = [];

@@ -66,7 +66,7 @@ const checkModuleHints = async (page: Page, path: string) => {
     );
   const additional = hints.filter(
     (href) =>
-      !/^\/assets\/(entry\.client|jsx-runtime|root|landing|marketing|guides|chunk)-/.test(
+      !/^\/assets\/(entry\.client|jsx-runtime|root|landing|demo|marketing|guides|chunk)-/.test(
         href,
       ),
   );
@@ -343,7 +343,56 @@ try {
       'content',
       'max-image-preview:large',
     );
-    if (isResourcePath(path) || !path.startsWith('/guides/')) {
+    if (path === '/demo') {
+      const [video, trail] = JSON.parse(
+        await staticPage
+          .locator('script[type="application/ld+json"]')
+          .innerText(),
+      )['@graph'];
+      assert.equal(video['@type'], 'VideoObject');
+      assert.equal(video.url, marketingOrigin + path);
+      assert.equal(video.name, await staticPage.locator('h1').innerText());
+      assert.equal(video.duration, 'PT60S');
+      assert.equal(trail.itemListElement.at(-1).item, video.url);
+      const player = staticPage.locator('main video[controls]');
+      await expect(player).toBeVisible();
+      await expect(player).toHaveAttribute('poster', video.thumbnailUrl);
+      await expect(
+        staticPage.locator('meta[property="og:image"]'),
+      ).toHaveAttribute('content', video.thumbnailUrl);
+      await expect(player.locator('source').last()).toHaveAttribute(
+        'src',
+        video.contentUrl,
+      );
+      const captions = await player
+        .locator('track[kind=captions][srclang=en]')
+        .getAttribute('src');
+      assert(captions);
+      const track = await get(captions);
+      assert.match(track.headers.get('content-type') ?? '', /^text\/vtt/);
+      const vtt = await track.text();
+      assert.match(vtt, /^WEBVTT/);
+      assert(vtt.includes('--> 00:01:00.000'));
+      const transcript = await staticPage.locator('#transcript').innerText();
+      for (const paragraph of video.transcript.split('\n'))
+        assert(transcript.includes(paragraph));
+      const chapterLinks = staticPage
+        .getByRole('navigation', { name: 'Video chapters' })
+        .getByRole('link');
+      await expect(chapterLinks).toHaveCount(video.hasPart.length);
+      let end = 0;
+      for (const [index, clip] of video.hasPart.entries()) {
+        assert.equal(clip['@type'], 'Clip');
+        assert.equal(clip.startOffset, end);
+        assert(clip.endOffset > clip.startOffset);
+        end = clip.endOffset;
+        const href = `${path}?t=${clip.startOffset}`;
+        assert.equal(clip.url, marketingOrigin + href);
+        await expect(chapterLinks.nth(index)).toHaveAttribute('href', href);
+        await expect(chapterLinks.nth(index)).toContainText(clip.name);
+      }
+      assert.equal(end, 60);
+    } else if (isResourcePath(path) || !path.startsWith('/guides/')) {
       const social = isResourcePath(path)
         ? resourcePreview(path)
         : brandPreview;
@@ -476,6 +525,20 @@ try {
     await expect(mobile).toHaveTitle(title);
     await expect(mobile.locator('footer details input')).toBeEnabled();
     if (path !== '/') await checkInitialLayout(mobile, path);
+    if (path === '/demo') {
+      // The CDN is blocked above. A failed video still leads to the transcript.
+      await expect(
+        mobile.getByRole('link', { name: 'Read the visual transcript' }),
+      ).toHaveAttribute('href', '#transcript');
+      await mobile.getByRole('link', { name: /Publish and compare/ }).click();
+      await expect(mobile).toHaveURL(`${preview}/demo?t=32`);
+      assert(
+        await mobile.evaluate(
+          () => document.body.scrollWidth <= window.innerWidth,
+        ),
+        path,
+      );
+    }
     if (path === '/') {
       for (const page of [staticPage, mobile]) {
         const example = page.locator('#example');
@@ -590,8 +653,18 @@ try {
   assert(loaded, 'Missing Inter fallback glyph');
   assert.deepEqual(requests, [fullFont]);
 
-  for (const link of links)
+  for (const link of links) {
+    if (
+      /^\/studies\/support-2026-12\/[\w.-]+\.(?:txt|swift|json|csv|jsonl|py)$/.test(
+        link,
+      )
+    ) {
+      assert((await stat(output + link)).isFile(), link);
+      await get(link);
+      continue;
+    }
     assert(targets.has(link), `Broken internal link: ${link}`);
+  }
 } finally {
   await browser.close();
 }
