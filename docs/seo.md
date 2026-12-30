@@ -68,3 +68,16 @@ On 26 December 2026, Dan Barclay confirmed the accuracy of the following claims 
 - The 99.9% uptime SLA
 - The AnyVan, KeepFresh, AVB, myFridge and TripSplit names
 - The testimonials from Sarah D-G, Dan B and Hannah S
+
+## IndexNow and referral checks
+
+Only notify participating engines of changed, canonical pages after the release is live. Do not submit private app traffic. Use one 32-character lowercase hex verification key per host, outside source control. Set `INDEXNOW_KEY` for the marketing export and separately in the docs production build. Each build writes its own root verification file. Reuse each key on subsequent deployments and never put it in a URL list or a commit.
+
+```sh
+bun scripts/indexnow.ts promptlycms.com /research /demo
+bun scripts/indexnow.ts docs.promptlycms.com /mcp/overview/
+```
+
+Review the dry run, then repeat with the host’s key in the environment and `--submit` immediately after the hostname. The script checks the live sitemap, canonical, robots directives and verification file before submitting. A 200 indicates receipt and a 202 means verification is pending. Neither establishes indexing. Check [Bing Webmaster Tools](https://www.bing.com/webmasters/) separately. Skip manual notification if automatic submission already covers the release.
+
+From 30 December 2026, Bing is a distinct opt-in channel. Include `bing` with `organic` to compare historical search totals. Track ChatGPT, Claude, Copilot, Gemini and Perplexity separately. An attributed workspace records a visit or campaign tag, not proof that an assistant cited a page. Compare with aggregate visibility reports without adding their counts to Web clicks.

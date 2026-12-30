@@ -94,6 +94,31 @@ test('only recognised search hosts count as organic and campaign tags take prece
   }
 });
 
+test('search and assistant referrals retain only the allowlisted channel', () => {
+  for (const [host, channel] of [
+    ['www.bing.com', 'bing'],
+    ['chatgpt.com', 'chatgpt'],
+    ['chat.openai.com', 'chatgpt'],
+    ['claude.ai', 'claude'],
+    ['www.perplexity.ai', 'perplexity'],
+    ['copilot.microsoft.com', 'copilot'],
+    ['gemini.google.com', 'gemini'],
+  ]) {
+    expect(acquisitionSource(`https://${host}/?q=private`, '')).toBe(channel);
+    expect(acquisitionSource(`https://${host}.example.org/`, '')).toBe(
+      'referral',
+    );
+    expect(readEntry(`${cookieName}=${channel}:/demo`)).toEqual({
+      source: channel,
+      path: '/demo',
+    });
+  }
+  expect(acquisitionSource('', '?utm_source=chatgpt.com')).toBe('chatgpt');
+  expect(acquisitionSource('https://bing.com', '?msclkid=123')).toBe(
+    'campaign',
+  );
+});
+
 test('entry cookies accept only one known channel and a public page path', () => {
   expect(readEntry(`other=1; ${cookieName}=direct:/; theme=dark`)).toEqual({
     source: 'direct',
