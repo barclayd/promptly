@@ -10,18 +10,18 @@ import {
 import { PublicHeader } from '~/components/sharing/public';
 import { cloudflareContext } from '~/context';
 import { listedCollections } from '~/lib/collections.server';
+import { publicMeta } from '~/lib/marketing';
 import { sharingOrigin } from '~/lib/sharing-paths';
 import type { Route } from './+types/collections';
 
-export const meta = () => [
-  { title: 'Free prompt collections for teams | Promptly' },
-  {
-    name: 'description',
-    content:
+export const meta = () =>
+  publicMeta({
+    title: 'Free prompt collections for teams | Promptly',
+    description:
       'Try editable AI prompt examples for customer support, ecommerce, recruitment, marketing and sales. Copy a prompt into your workspace as a draft.',
-  },
-  { tagName: 'link', rel: 'canonical', href: `${sharingOrigin}/collections` },
-];
+    url: `${sharingOrigin}/collections`,
+  });
+
 export const loader = ({ context }: Route.LoaderArgs) =>
   listedCollections(context.get(cloudflareContext).env.promptly);
 const covers = [

@@ -9,12 +9,14 @@ import { FooterSection } from '~/components/landing/footer-section';
 import { Navigation } from '~/components/landing/navigation';
 import { Button } from '~/components/ui/button';
 import {
+  breadcrumbs,
   composerExampleUrl,
   draftingExampleUrl,
   type GuidePath,
   guidePaths,
   marketingMeta,
   marketingOrigin,
+  publisher,
   sdkExampleUrl,
 } from '~/lib/marketing';
 import type { Route } from './+types/guides';
@@ -22,12 +24,6 @@ import type { Route } from './+types/guides';
 const indexTitle = 'AI prompt management guides';
 const indexDescription =
   'Follow one customer support example from the first line of code to a published prompt. Learn how to edit, test and roll back prompts with your team.';
-const publisher = {
-  '@type': 'Organization',
-  '@id': `${marketingOrigin}/#organization`,
-  name: 'Promptly',
-  url: `${marketingOrigin}/`,
-};
 const published = '2026-12-25';
 
 export const meta = ({ location }: Route.MetaArgs) => {
@@ -76,17 +72,7 @@ export const meta = ({ location }: Route.MetaArgs) => {
     {
       'script:ld+json': {
         '@context': 'https://schema.org',
-        '@graph': [
-          { ...page, description, url },
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: crumbs.map((crumb, i) => ({
-              '@type': 'ListItem',
-              position: i + 1,
-              ...crumb,
-            })),
-          },
-        ],
+        '@graph': [{ ...page, description, url }, breadcrumbs(crumbs)],
       },
     },
   ];
