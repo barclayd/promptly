@@ -12,7 +12,7 @@ import { ShowreelSection } from '~/components/landing/showreel-section';
 import { SocialProofSection } from '~/components/landing/social-proof-section';
 import { SolutionSection } from '~/components/landing/solution-section';
 import { getAuth } from '~/lib/auth.server';
-import { marketingMeta } from '~/lib/marketing';
+import { marketingMeta, publisher } from '~/lib/marketing';
 import type { Route } from './+types/landing';
 
 export const loader = async ({ request, context }: Route.LoaderArgs) => {
@@ -38,18 +38,17 @@ export const meta = () => [
       '@context': 'https://schema.org',
       '@graph': [
         {
-          '@type': 'Organization',
-          '@id': 'https://promptlycms.com/#organization',
-          name: 'Promptly',
-          url: 'https://promptlycms.com/',
+          ...publisher,
+          logo: 'https://images.keepfre.sh/app/icons/promptly/apple-touch-icon.png',
           sameAs: ['https://github.com/barclayd/promptly'],
         },
         {
           '@type': 'WebSite',
           name: 'Promptly',
-          url: 'https://promptlycms.com/',
+          alternateName: 'Promptly CMS',
+          url: publisher.url,
           description,
-          publisher: { '@id': 'https://promptlycms.com/#organization' },
+          publisher: { '@id': publisher['@id'] },
         },
       ],
     },

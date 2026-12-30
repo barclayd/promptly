@@ -14,9 +14,11 @@ import { Templates } from '~/components/workbench/templates';
 import { Local, Next, row } from '~/components/workbench/ui';
 import { useHydrated } from '~/hooks/use-hydrated';
 import {
+  breadcrumbs,
   type ComparisonPath,
   marketingMeta,
   marketingOrigin,
+  publisher,
   type ResourcePath,
   resourcePreview,
   type ToolPath,
@@ -69,12 +71,40 @@ export const meta = ({ location }: Route.MetaArgs) => {
   const path = location.pathname as ResourcePath;
   const { title, description } = data[path];
   const url = marketingOrigin + path;
+  const image = marketingOrigin + resourcePreview(path);
+  const page =
+    path in tools
+      ? {
+          '@type': 'WebApplication',
+          applicationCategory: 'DeveloperApplication',
+          operatingSystem: 'Web',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        }
+      : path in comparisons || path === '/research'
+        ? {
+            '@type': 'Article',
+            author: publisher,
+            publisher,
+            datePublished: '2026-12-29',
+            mainEntityOfPage: url,
+          }
+        : { '@type': path === '/challenge' ? 'WebPage' : 'CollectionPage' };
+  const parent = links.find(([href]) => path.startsWith(`${href}/`));
+  const trail = parent
+    ? [
+        breadcrumbs([
+          { name: publisher.name, item: publisher.url },
+          { name: parent[1], item: marketingOrigin + parent[0] },
+          { name: title, item: url },
+        ]),
+      ]
+    : [];
   return [
     ...marketingMeta({
       title: `${title} | Promptly`,
       path,
       description,
-      image: marketingOrigin + resourcePreview(path),
+      image,
     }),
     ...(path === '/challenge'
       ? [
@@ -90,25 +120,10 @@ export const meta = ({ location }: Route.MetaArgs) => {
     {
       'script:ld+json': {
         '@context': 'https://schema.org',
-        '@type':
-          path in tools
-            ? 'WebApplication'
-            : path in comparisons || path === '/research'
-              ? 'Article'
-              : path === '/challenge'
-                ? 'WebPage'
-                : 'CollectionPage',
-        name: title,
-        headline: title,
-        url,
-        description,
-        ...(path in tools
-          ? {
-              applicationCategory: 'DeveloperApplication',
-              operatingSystem: 'Web',
-              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-            }
-          : {}),
+        '@graph': [
+          { ...page, name: title, headline: title, url, description, image },
+          ...trail,
+        ],
       },
     },
   ];

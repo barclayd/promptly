@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { chromium, expect, type Page } from '@playwright/test';
 import {
+  brandPreview,
   guidePaths,
   isResourcePath,
   marketingOrigin,
@@ -338,8 +339,14 @@ try {
     );
     titles.add(title);
 
-    if (isResourcePath(path)) {
-      const social = resourcePreview(path);
+    await expect(staticPage.locator('meta[name=robots]')).toHaveAttribute(
+      'content',
+      'max-image-preview:large',
+    );
+    if (isResourcePath(path) || !path.startsWith('/guides/')) {
+      const social = isResourcePath(path)
+        ? resourcePreview(path)
+        : brandPreview;
       await expect(
         staticPage.locator('meta[property="og:image"]'),
       ).toHaveAttribute('content', marketingOrigin + social);
@@ -347,6 +354,22 @@ try {
       assert.deepEqual(
         [png.readUInt32BE(16), png.readUInt32BE(20)],
         [1200, 630],
+      );
+    }
+    if (/^\/(tools|compare|guides)\//.test(path)) {
+      const graph = JSON.parse(
+        await staticPage
+          .locator('script[type="application/ld+json"]')
+          .innerText(),
+      )['@graph'];
+      const [entry, trail] = graph;
+      assert.equal(trail['@type'], 'BreadcrumbList', path);
+      assert.equal(trail.itemListElement.at(-1).item, marketingOrigin + path);
+      assert.equal(
+        entry.image,
+        await staticPage
+          .locator('meta[property="og:image"]')
+          .getAttribute('content'),
       );
     }
     if (path === '/tools/prompt-diff') {

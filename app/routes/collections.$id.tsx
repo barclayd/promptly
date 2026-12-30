@@ -3,26 +3,41 @@ import { PromptExample } from '~/components/sharing/examples';
 import { PublicHeader } from '~/components/sharing/public';
 import { cloudflareContext } from '~/context';
 import { readCollection } from '~/lib/collections.server';
+import { breadcrumbs, publicMeta, publisher } from '~/lib/marketing';
 import { sharingOrigin } from '~/lib/sharing-paths';
 import type { Route } from './+types/collections.$id';
 
 export const loader = ({ context, params }: Route.LoaderArgs) =>
   readCollection(context.get(cloudflareContext).env.promptly, params.id);
-export const meta = ({ loaderData: data }: Route.MetaArgs) =>
-  data
-    ? [
-        { title: `${data.title} prompts | Promptly` },
-        { name: 'description', content: data.description },
-        {
-          tagName: 'link',
-          rel: 'canonical',
-          href: `${sharingOrigin}/collections/${data.id}`,
-        },
-      ]
-    : [
-        { title: 'Collection unavailable | Promptly' },
-        { name: 'robots', content: 'noindex' },
-      ];
+
+export const meta = ({ loaderData: data }: Route.MetaArgs) => {
+  if (!data) {
+    return [
+      { title: 'Collection unavailable | Promptly' },
+      { name: 'robots', content: 'noindex' },
+    ];
+  }
+
+  const index = `${sharingOrigin}/collections`;
+  const url = `${index}/${data.id}`;
+  return [
+    ...publicMeta({
+      title: `${data.title} prompts | Promptly`,
+      description: data.description,
+      url,
+    }),
+    {
+      'script:ld+json': {
+        '@context': 'https://schema.org',
+        ...breadcrumbs([
+          { name: publisher.name, item: publisher.url },
+          { name: 'Prompt collections', item: index },
+          { name: data.title, item: url },
+        ]),
+      },
+    },
+  ];
+};
 
 export default ({ loaderData }: Route.ComponentProps) => (
   <>

@@ -146,6 +146,14 @@ test('public examples support local input, controlled attribution and private dr
     "frame-ancestors 'none'",
   );
   await page.getByRole('link', { name: /Customer support/ }).click();
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+    'content',
+    'https://app.promptlycms.com/collections/customer-support',
+  );
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    'content',
+    'max-image-preview:large',
+  );
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     'https://app.promptlycms.com/collections/customer-support',

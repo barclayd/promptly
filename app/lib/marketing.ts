@@ -73,38 +73,78 @@ export const draftingExampleUrl = `${cmsDraftingGuideUrl}#try-the-editor`;
 export const composerExampleUrl =
   'https://docs.promptlycms.com/guides/fetching-composers/#run-the-email-example';
 
-export const marketingMeta = ({
-  title,
-  description,
-  path,
-  image = 'https://images.keepfre.sh/app/images/og-image.png',
-}: {
+export const publisher = {
+  '@type': 'Organization',
+  '@id': `${marketingOrigin}/#organization`,
+  name: 'Promptly',
+  url: `${marketingOrigin}/`,
+};
+export const breadcrumbs = (crumbs: { name: string; item: string }[]) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: crumbs.map((crumb, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    ...crumb,
+  })),
+});
+export const brandPreview = '/social/promptly-cms.png';
+
+type Preview = {
   title: string;
   description: string;
-  path: MarketingPath;
   image?: string;
+};
+
+export const publicMeta = ({
+  title,
+  description,
+  url,
+  image = marketingOrigin + brandPreview,
+  article = false,
+}: Preview & {
+  url: string;
+  article?: boolean;
 }) => {
-  const url = marketingOrigin + path;
   return [
     { title },
     { name: 'description', content: description },
+    { name: 'robots', content: 'max-image-preview:large' },
     { tagName: 'link' as const, rel: 'canonical', href: url },
     { property: 'og:site_name', content: 'Promptly' },
     { property: 'og:locale', content: 'en_GB' },
     {
       property: 'og:type',
-      content: path.startsWith('/guides/') ? 'article' : 'website',
+      content: article ? 'article' : 'website',
     },
     { property: 'og:url', content: url },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },
     { property: 'og:image', content: image },
+    {
+      property: 'og:image:alt',
+      content: image.endsWith(brandPreview)
+        ? 'Promptly, the prompt CMS for teams building with AI'
+        : title,
+    },
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: title },
     { name: 'twitter:description', content: description },
     { name: 'twitter:image', content: image },
   ];
 };
+
+export const marketingMeta = ({
+  path,
+  ...preview
+}: Preview & { path: MarketingPath }) =>
+  publicMeta({
+    ...preview,
+    url: marketingOrigin + path,
+    article:
+      path.startsWith('/guides/') ||
+      path.startsWith('/compare/') ||
+      path === '/research',
+  });
 
 export const resourcePreview = (path: ResourcePath) =>
   `/social/${path.slice(1).replaceAll('/', '-')}.png`;
