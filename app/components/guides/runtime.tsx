@@ -43,7 +43,8 @@ console.log(prompt.promptId, prompt.version)`}</code>
           Open Delivery reply in the workspace that serves the app. Check
           whether anyone else has edits in progress. The next release will
           include the whole shared draft. Agree which changes belong together
-          before you edit.
+          before you edit. The <a href="/demo">60-second Promptly tour</a> shows
+          where to test a draft and publish a version.
         </p>
         <p>
           Version <code>1.0.0</code> says “Apologise briefly for the delay.”

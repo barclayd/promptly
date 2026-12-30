@@ -34,9 +34,9 @@ const sections = {
     render: ToolIndex,
   },
   '/research': {
-    title: 'What does a million AI emails cost?',
+    title: 'AI support prompts, tested on 12 tickets',
     description:
-      'A reproducible cost study for support teams. Explore the impact of longer prompts, shorter replies and changing models.',
+      'Compare 24 replies from two prompts, download the blind reviews and calculate what a million AI emails cost at different model prices.',
     render: Research,
   },
   '/templates': {
@@ -86,6 +86,7 @@ export const meta = ({ location }: Route.MetaArgs) => {
             author: publisher,
             publisher,
             datePublished: '2026-12-29',
+            ...(path === '/research' ? { dateModified: '2026-12-30' } : {}),
             mainEntityOfPage: url,
           }
         : { '@type': path === '/challenge' ? 'WebPage' : 'CollectionPage' };
@@ -122,6 +123,25 @@ export const meta = ({ location }: Route.MetaArgs) => {
         '@context': 'https://schema.org',
         '@graph': [
           { ...page, name: title, headline: title, url, description, image },
+          ...(path === '/research'
+            ? [
+                {
+                  '@type': 'Dataset',
+                  name: 'Support replies with and without a clarification instruction',
+                  description:
+                    'Twelve fictional support tickets, two fixed prompts, 24 on-device replies and blind scores from two AI reviewers for missing details and unsupported claims.',
+                  url: `${url}#support-study`,
+                  datePublished: '2026-12-30',
+                  creator: publisher,
+                  isAccessibleForFree: true,
+                  distribution: {
+                    '@type': 'DataDownload',
+                    encodingFormat: 'text/csv',
+                    contentUrl: `${marketingOrigin}/studies/support-2026-12/results.csv`,
+                  },
+                },
+              ]
+            : []),
           ...trail,
         ],
       },

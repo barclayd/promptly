@@ -4,6 +4,8 @@ import { testimonials } from '~/lib/landing-data';
 import { instruction, rounds } from '~/lib/reply-challenge';
 import { cn } from '~/lib/utils';
 import { estimate, PriceNote, presets, usd } from './cost';
+import { RateComparison } from './rate-comparison';
+import { SupportStudy } from './support-study';
 import {
   Download,
   field,
@@ -75,9 +77,32 @@ export const Research = () => {
   const max = Math.max(...runs.map((r) => r.long), 1);
   return (
     <article>
-      <div className={cn(panel, 'grid gap-5 p-5 sm:p-7')}>
+      <nav
+        aria-label="Studies"
+        className="mb-6 flex flex-wrap gap-x-5 gap-y-2 text-sm"
+      >
+        <a className={link} href="#support-study">
+          Support experiment
+        </a>
+        <a className={link} href="#rates">
+          Model prices
+        </a>
+        <a className={link} href="#email-cost">
+          Email costs
+        </a>
+        <a className={link} href="#experiment">
+          Weekly challenge data
+        </a>
+      </nav>
+      <SupportStudy />
+      <RateComparison />
+
+      <div
+        id="email-cost"
+        className={cn(panel, 'mt-10 grid scroll-mt-24 gap-5 p-5 sm:p-7')}
+      >
         <div className={row}>
-          <h2 className={heading}>The cost of a longer brief</h2>
+          <h2 className={heading}>What does a million AI emails cost?</h2>
           <Download
             name="prompt-cost-study.csv"
             text={valid ? csv : ''}
@@ -85,9 +110,9 @@ export const Research = () => {
           />
         </div>
         <p className={sub}>
-          One call per email, with 1,200 input and 300 output tokens. Change the
-          volume or add instructions. Bars use the same dollar scale across the
-          six models.
+          Using April 2026 prices. One call per email, with 1,200 input and 300
+          output tokens. Change the volume or add instructions. Bars use the
+          same dollar scale across the six models.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <label htmlFor="volume" className={field}>

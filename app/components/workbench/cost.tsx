@@ -1,10 +1,11 @@
 import { IconArrowRight, IconCheck, IconRestore } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
-import { calculateTokenCost, MODEL_PRICING } from '~/lib/model-pricing';
+import { calculateTokenCost } from '~/lib/model-pricing';
 import { countTokens } from '~/lib/token-counter';
 import { cn } from '~/lib/utils';
+import { aprilRates, decemberRates, januaryRates, rateSources } from './rates';
 import {
   Download,
   Editor,
@@ -29,14 +30,7 @@ export const usd = (value: number) =>
     : value > 0 && value < 0.01
       ? `$${value.toFixed(7).replace(/0+$/, '')}`
       : money.format(value);
-export const presets = [
-  'gpt-5.4-mini',
-  'gpt-5.4',
-  'claude-haiku-4.5',
-  'claude-sonnet-4.6',
-  'gemini-2.5-flash',
-  'gemini-2.5-pro',
-].map((id) => MODEL_PRICING[id]);
+export const presets = aprilRates;
 export const estimate = (
   input: number,
   output: number,
@@ -48,26 +42,31 @@ export const estimate = (
   return { incoming, outgoing, total: incoming + outgoing };
 };
 
-export const PriceNote = () => (
+export const PriceNote = ({ date }: { date?: string }) => (
   <p className={sub}>
-    Estimates use Promptly’s April 2026 snapshot of standard text rates in USD
-    per million tokens. No cache discounts, batch pricing, long-context
-    premiums, tools or retries. Check current{' '}
-    <a className={link} href="https://developers.openai.com/api/docs/pricing">
-      OpenAI
+    The {date ?? 'April 2026 study'} uses standard text rates in USD per million
+    tokens. No cache discounts, batch pricing, long-context premiums, tools or
+    retries. Check current{' '}
+    <a className={link} href={rateSources.gpt}>
+      GPT-5.4
     </a>
     ,{' '}
-    <a
-      className={link}
-      href="https://platform.claude.com/docs/en/about-claude/pricing"
-    >
+    <a className={link} href={rateSources.mini}>
+      GPT-5.4 Mini
+    </a>
+    ,{' '}
+    <a className={link} href={rateSources.claude}>
       Anthropic
     </a>{' '}
     or{' '}
-    <a className={link} href="https://ai.google.dev/gemini-api/docs/pricing">
+    <a className={link} href={rateSources.gemini}>
       Google
     </a>{' '}
-    rates before budgeting.
+    rates before budgeting.{' '}
+    <a className={link} href={date ? '/research#rates' : '#rates'}>
+      See how Gemini pricing changed
+    </a>
+    .
   </p>
 );
 
@@ -117,9 +116,23 @@ const Meter = ({ share }: { share: number }) => (
   </div>
 );
 
+// The static export can outlive Google's introductory price.
+const onFocus = (refresh: () => void) => {
+  window.addEventListener('focus', refresh);
+  return () => window.removeEventListener('focus', refresh);
+};
+const afterPromotion = () => Date.now() >= Date.UTC(2027, 0, 1);
+
 export const CostTool = ({ compare = false }: { compare?: boolean }) => {
-  const [selected, choose] = useState(presets[0].id);
-  const model = presets.find((m) => m.id === selected);
+  const current = useSyncExternalStore(onFocus, afterPromotion, () => false);
+  const [override, setOverride] = useState<boolean | null>(null);
+  const january = override ?? current;
+  const rates = january ? januaryRates : decemberRates;
+  const date = january
+    ? 'January 2027 projection'
+    : '30 December 2026 snapshot';
+  const [selected, choose] = useState(rates[0].id);
+  const model = rates.find((m) => m.id === selected);
   const [input, setInput] = useState('1200');
   const [output, setOutput] = useState('300');
   const [calls, setCalls] = useState('50000');
@@ -140,12 +153,12 @@ export const CostTool = ({ compare = false }: { compare?: boolean }) => {
     outputPrice: +priceOut,
   };
   const result = estimate(+input, +output, +calls, base);
-  const rows = [...presets, ...(model ? [] : [base])]
+  const rows = [...rates, ...(model ? [] : [base])]
     .map((m) => ({ ...m, ...estimate(+input, +output, +calls, m) }))
     .sort((a, b) => a.total - b.total);
   const max = rows.at(-1)?.total || 1;
   const csv = [
-    'Model,Input tokens per request,Output tokens per request,Monthly requests,Input USD per million,Output USD per million,Monthly USD',
+    'Model,Input tokens per request,Output tokens per request,Monthly requests,Input USD per million,Output USD per million,Monthly USD,Rate schedule',
     ...rows.map((r) =>
       [
         r.displayName,
@@ -155,11 +168,13 @@ export const CostTool = ({ compare = false }: { compare?: boolean }) => {
         r.inputPrice,
         r.outputPrice,
         +r.total.toFixed(8),
+        'id' in r ? date : 'Custom',
       ].join(','),
     ),
   ].join('\n');
   const restore = () => {
-    choose(presets[0].id);
+    choose(decemberRates[0].id);
+    setOverride(null);
     setInput('1200');
     setOutput('300');
     setCalls('50000');
@@ -231,7 +246,7 @@ export const CostTool = ({ compare = false }: { compare?: boolean }) => {
                 value={selected}
                 onChange={(e) => choose(e.target.value)}
               >
-                {presets.map((m) => (
+                {rates.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.displayName}
                   </option>
@@ -239,6 +254,27 @@ export const CostTool = ({ compare = false }: { compare?: boolean }) => {
                 <option value="custom">Custom rates</option>
               </select>
             </label>
+            <div className="grid gap-2">
+              <label className={field}>
+                Preset rates
+                <select
+                  className={select}
+                  value={january ? 'jan' : 'dec'}
+                  onChange={(e) => setOverride(e.target.value === 'jan')}
+                >
+                  <option value="dec">30 December 2026</option>
+                  <option value="jan">January 2027 projection</option>
+                </select>
+              </label>
+              <p className="text-xs leading-5 text-muted-foreground">
+                Google’s{' '}
+                <a href={rateSources.gemini} className={link}>
+                  Gemini 3.8 Flash rates
+                </a>{' '}
+                double on 1 January 2027. The projection holds other rates
+                fixed.
+              </p>
+            </div>
             {!model && (
               <div className="grid grid-cols-2 gap-3">
                 <Quantity
@@ -372,7 +408,7 @@ export const CostTool = ({ compare = false }: { compare?: boolean }) => {
         )}
       </div>
       {!compare && chart}
-      <PriceNote />
+      <PriceNote date={date} />
     </div>
   );
 };

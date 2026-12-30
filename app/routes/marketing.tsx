@@ -186,7 +186,7 @@ const Terms = () => (
 
 type ArticlePath = Exclude<
   MarketingPath,
-  '/' | '/guides' | GuidePath | ResourcePath
+  '/' | '/demo' | '/guides' | GuidePath | ResourcePath
 >;
 const articles = {
   '/contact': {

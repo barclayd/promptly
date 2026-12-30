@@ -16,6 +16,11 @@ const partners = {
   'cursor.com': 'cursor',
   'claude.ai': 'claude',
   'chatgpt.com': 'chatgpt',
+  'chat.openai.com': 'chatgpt',
+  'perplexity.ai': 'perplexity',
+  'copilot.microsoft.com': 'copilot',
+  'gemini.google.com': 'gemini',
+  'bing.com': 'bing',
   'docs.promptlycms.com': 'docs',
   'app.promptlycms.com': 'app',
 } as const;
@@ -32,7 +37,9 @@ const channels = [
 
 export const acquisitionSource = (referrer: string, search: string) => {
   const params = new URLSearchParams(search);
-  const tag = params.get('utm_source');
+  const source = params.get('utm_source');
+  // Some assistants use their website address in the source tag.
+  const tag = source === 'chatgpt.com' ? 'chatgpt' : source;
   const campaign = [...services, 'agency', 'newsletter'].find(
     (value) => value === tag,
   );
@@ -49,7 +56,6 @@ export const acquisitionSource = (referrer: string, search: string) => {
   return [
     'google.com',
     'google.co.uk',
-    'bing.com',
     'duckduckgo.com',
     'search.yahoo.com',
   ].includes(host)

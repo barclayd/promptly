@@ -14,11 +14,13 @@ export default [
     .map((path) =>
       route(
         path.slice(1),
-        isResourcePath(path)
-          ? './routes/resources.tsx'
-          : path.startsWith('/guides')
-            ? './routes/guides.tsx'
-            : './routes/marketing.tsx',
+        path === '/demo'
+          ? './routes/demo.tsx'
+          : isResourcePath(path)
+            ? './routes/resources.tsx'
+            : path.startsWith('/guides')
+              ? './routes/guides.tsx'
+              : './routes/marketing.tsx',
         {
           id: `marketing${path}`,
         },

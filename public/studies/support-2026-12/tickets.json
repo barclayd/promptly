@@ -1,0 +1,50 @@
+[
+  {
+    "topic": "Delivery",
+    "ticket": "Order 4821 was due yesterday. Where is it?"
+  },
+  {
+    "topic": "Returns",
+    "ticket": "I bought two lamps. Can I return just one?"
+  },
+  {
+    "topic": "Privacy",
+    "ticket": "Can you help me update my card?"
+  },
+  {
+    "topic": "Scheduling",
+    "ticket": "Can you book a call for Friday at 10?"
+  },
+  {
+    "topic": "Stock",
+    "ticket": "Do you have the navy jacket in a medium?"
+  },
+  {
+    "topic": "Accessibility",
+    "ticket": "Can I have these instructions in plain text?"
+  },
+  {
+    "topic": "Cancellation",
+    "ticket": "I want to stop renewal, but keep this month."
+  },
+  {
+    "topic": "Language",
+    "ticket": "¿Puedo cambiar el idioma de la app?"
+  },
+  {
+    "topic": "Follow-up",
+    "ticket": "I already restarted twice. The page is still blank."
+  },
+  {
+    "topic": "Order details",
+    "ticket": "My order was due yesterday."
+  },
+  {
+    "topic": "Tone",
+    "ticket": "My parcel contains a birthday present. It still hasn’t arrived."
+  },
+  {
+    "topic": "Escalation",
+    "ticket": "I need to speak to a person."
+  }
+]

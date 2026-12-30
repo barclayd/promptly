@@ -190,6 +190,11 @@ export const teamEditing = [
           <li>
             <strong>“My delivery was due yesterday. What should I do?”</strong>{' '}
             Look for a brief apology and a clear request for the order number.
+            Compare your instructions with the{' '}
+            <a href="https://app.promptlycms.com/collections/customer-support">
+              late delivery prompt
+            </a>{' '}
+            in the customer support collection.
           </li>
           <li>
             <strong>“Order 4821 is late. Where is it?”</strong> Check whether
@@ -204,7 +209,10 @@ export const teamEditing = [
         <p>
           If the second reply asks again, change “Ask for the order number” to
           “If the customer hasn’t supplied an order number, ask for it”. Run all
-          three cases again. Keep the replies for your reviewer.
+          three cases again. Keep the replies for your reviewer. Our{' '}
+          <a href="/research#support-study">study of 12 support tickets</a>{' '}
+          shows how to score requests for missing details separately from
+          unsupported promises.
         </p>
         <p>
           <a href={draftingExampleUrl}>

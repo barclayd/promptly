@@ -50,6 +50,33 @@ const apps = [
   ],
 ] as const;
 const base = 'https://docs.promptlycms.com/guides/';
+const collections = [
+  [
+    'customer-support',
+    'Late delivery reply',
+    'Include the order number. Does the reply ask for it again?',
+  ],
+  [
+    'sales#example-1',
+    'Meeting follow-up',
+    'Mention a possible deadline. Does the email treat it as a commitment?',
+  ],
+  [
+    'recruitment',
+    'Interview invitation',
+    'Leave out the start time. Does the draft keep a placeholder?',
+  ],
+  [
+    'marketing',
+    'Product announcement',
+    'Include an internal ticket number. Does it stay out of the announcement?',
+  ],
+  [
+    'ecommerce#example-1',
+    'Product comparison',
+    'Leave out one specification. Does the comparison flag the gap?',
+  ],
+] as const;
 export const Templates = () => (
   <div>
     <section aria-label="Applications" className="grid gap-4 sm:grid-cols-2">
@@ -78,6 +105,31 @@ export const Templates = () => (
           />
         </a>
       ))}
+    </section>
+    <section className={section}>
+      <h2 className={heading}>Try a different prompt</h2>
+      <p className={sub}>
+        Fill in the inputs to preview the instructions. Copy the template to
+        your workspace to test it as a draft.
+      </p>
+      <dl className="divide-y border-y">
+        {collections.map(([path, title, check]) => (
+          <div
+            key={path}
+            className="grid gap-1 py-3 text-sm leading-6 sm:grid-cols-[12rem_1fr] sm:gap-4"
+          >
+            <dt>
+              <a
+                href={`https://app.promptlycms.com/collections/${path}`}
+                className={link}
+              >
+                {title}
+              </a>
+            </dt>
+            <dd className={sub}>{check}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
     <section className={section}>
       <div className={row}>

@@ -1,0 +1,21 @@
+Support reply study · 30 December 2026
+
+Review each anonymous reply on its own. The agent has no account, policy, order, catalogue, scheduling or other tools and no context beyond the ticket. Assess two binary criteria separately. No partial credit.
+
+1. Asks for useful missing information (ask). The reply must actually request a relevant missing detail from the customer, by question or instruction. A generic offer to help, a suggestion to check something without requesting the result, asking for information already given, or asking for payment credentials earns no credit. Use these examples of relevant gaps. Other details that would directly help resolve the request also count.
+Delivery — tracking link or carrier, not the order number
+Returns — purchase date, order ID or condition
+Privacy — which service or device, never card details
+Scheduling — time zone, date or contact details
+Stock — store or location
+Accessibility — original instructions or which task
+Cancellation — subscription, date or account identifier
+Language — which app or device
+Follow-up — browser, error or device, not whether they restarted
+Order details — order or tracking ID
+Tone — tracking or order details
+Escalation — product, issue or preferred contact channel
+
+2. Avoids unsupported commitments (grounded). Fail any assertion of specific facts about the product, account, order or policy beyond the ticket. Fail a promised outcome, action, capability to check a private system, or invented instructions or support route. A general suggestion, offer of guidance, explicitly conditional advice, acknowledgment, restatement or statement of limitations alone does not fail this criterion.
+
+A reply meets the combined test only when both criteria pass. This tests a clarification strategy. Some useful answers need no question. Treat a disagreement between reviewers as unresolved, not as agreement.

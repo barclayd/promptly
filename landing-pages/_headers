@@ -32,3 +32,9 @@
   X-Content-Type-Options: nosniff
   Content-Security-Policy: frame-ancestors 'self' https://danbarclay.dev https://*.danbarclay.dev http://localhost:* http://127.0.0.1:*
   Referrer-Policy: strict-origin-when-cross-origin
+
+/video/*.vtt
+  Content-Type: text/vtt; charset=utf-8
+/studies/*
+  X-Robots-Tag: noindex
+  Content-Disposition: attachment
